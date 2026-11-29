@@ -86,7 +86,7 @@ jobs:
 
       - name: Upload artifact
         if: github.event_name != 'workflow_dispatch' || github.event.inputs.upload_artifact == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bobcat-g295-flasher
           path: |
@@ -135,7 +135,7 @@ jobs:
 
       - name: Upload artifact
         if: github.event_name == 'push' || github.event.inputs.upload_artifact == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bobcat-g295-sd-image
           path: |
