@@ -99,7 +99,7 @@ jobs:
           bash dist/bobcat-g295-install.sh --extract-only "$d"
           cd "$d/sx1302_rns" && ./scripts/build_hal.sh
           test -f build/libloragw.so
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bobcat-g295-install
           path: dist/bobcat-g295-install.sh
