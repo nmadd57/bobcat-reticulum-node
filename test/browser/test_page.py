@@ -172,14 +172,12 @@ def test_a_supplied_file_is_recognised_or_flagged(page, tmp_path):
     assert "official" in page.inner_text("#fileStatus")
     other = tmp_path / "mine.img.xz"
     raw = lzma.decompress(XZ)
-    other.write_bytes(lzma.compress(raw[:-1] + b"\x01", format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32))
+    other.write_bytes(lzma.compress(raw[:-1] + bytes([raw[-1] ^ 0x7F]), format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32))
     page.set_input_files("#file", str(other))
     expect(page.locator("#fileStatus")).to_contain_text("not a published release image", timeout=15000)
-    tampered = tmp_path / NAME.replace("emmc", "emmc2")
-    tampered.write_bytes(b"x")
     same_name = tmp_path / "again" / NAME
     same_name.parent.mkdir()
-    same_name.write_bytes(lzma.compress(raw[:-1] + b"\x02", format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32))
+    same_name.write_bytes(lzma.compress(raw[:-1] + bytes([raw[-1] ^ 0xFF]), format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32))
     page.set_input_files("#file", str(same_name))
     expect(page.locator("#fileStatus")).to_contain_text("same name as an official", timeout=15000)
     assert "off" in page.get_attribute("#s3", "class")
