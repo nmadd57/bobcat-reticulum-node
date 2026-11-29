@@ -1,7 +1,5 @@
 (function () {
   "use strict";
-  // A page that handles secrets must not be framed (a CSP meta tag cannot say frame-ancestors): break out, or hide.
-  if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { /* cross-origin parent */ } document.documentElement.style.display = "none"; }
   const $ = (id) => document.getElementById(id);
   const form = $("f");
   const FIELDS = ["wifiSsid", "wifiPass", "ethAddress", "ethGateway", "ethDns", "hostname", "timezone", "sshKeys", "github", "rootHash", "userName", "userHash", "userKeys", "userGithub", "webuiHash", "webuiPort", "webuiDomain", "webuiToken", "webuiEmail", "wgConfig", "wgIface",

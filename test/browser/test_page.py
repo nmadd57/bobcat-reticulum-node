@@ -242,3 +242,16 @@ def test_secrets_are_not_stored_in_the_cookie_unless_the_box_is_ticked(page):
     assert "including the secrets saved earlier" in page.inner_text("#cookieStatus")
     page.click("#clearCookie")
     assert page.evaluate("document.cookie") == ""
+
+
+def test_plain_http_is_sent_to_https_but_localhost_is_left_alone(browser, server):
+    ctx = browser.new_context()
+    pg = ctx.new_page()
+    pg.route("http://bobcat.example/", lambda r: r.fulfill(body="<script>" + (SITE / "guard.js").read_text() + "</script><p>insecure</p>", content_type="text/html"))
+    pg.route("https://bobcat.example/", lambda r: r.fulfill(body="<p>secure</p>", content_type="text/html"))
+    pg.goto("http://bobcat.example/")
+    expect(pg.locator("body")).to_have_text("secure", timeout=5000)
+    assert pg.url.startswith("https://bobcat.example/")
+    pg.goto(server + "/")                                           # the local test server over http stays as it is
+    assert pg.url.startswith("http://127.0.0.1")
+    ctx.close()
