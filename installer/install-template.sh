@@ -1504,8 +1504,7 @@ verify() {
     [[ "$OPT_START" -eq 1 ]] || return 0
     if ! radio_in_config; then
         log "Checking Reticulum came up (no radio)"
-        local j
-        for j in $(seq 1 15); do
+        for _ in $(seq 1 15); do
             if journalctl -u "$SERVICE" --since "$SERVICE_STARTED_AT" --no-pager -o cat 2>/dev/null | grep -q 'Started rnsd version'; then
                 note "rnsd is running without a radio"; return 0
             fi
