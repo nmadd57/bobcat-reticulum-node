@@ -147,7 +147,7 @@ SECTIONS = [
                           "SKIP_FIRSTLOGIN_WIZARD"]),
     ("Radio (must match the other nodes)", ["FREQUENCY", "BANDWIDTH", "SPREADINGFACTOR", "CODINGRATE",
                                             "TXPOWER", "PREAMBLE"]),
-    ("Reticulum", ["TRANSPORT", "AUTOINTERFACE", "RNODE_FRAMING", "INTERFACE_MODE", "IFAC_NETNAME",
+    ("Reticulum", ["RADIO", "TRANSPORT", "AUTOINTERFACE", "RNODE_FRAMING", "INTERFACE_MODE", "IFAC_NETNAME",
                    "IFAC_PASSPHRASE", "TCP_SERVER_PORT", "TCP_CLIENT"]),
     ("VPN (WireGuard)", ["WIREGUARD_CONFIG_B64", "WIREGUARD_INTERFACE"]),
     ("Web interface", ["WEBUI", "WEBUI_PASSWORD_HASH", "WEBUI_PORT", "WEBUI_DOMAIN", "CLOUDFLARE_API_TOKEN", "ACME_EMAIL"]),

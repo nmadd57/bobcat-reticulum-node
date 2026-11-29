@@ -101,6 +101,7 @@ These must match the other nodes on the network.
 ### Reticulum
 | Key | Option | Meaning |
 |---|---|---|
+| `RADIO` | `--no-radio`, `--radio` | `auto` (default): use the LoRa radio if one answers, otherwise carry on without it (Reticulum, the web interface and the network interfaces keep running); `no`: no radio is fitted, so the HAL is not built and the radio interface is not configured; `yes`: insist on it |
 | `TRANSPORT` | `--no-transport` | repeat other nodes' traffic (default yes) |
 | `AUTOINTERFACE` | `--no-autointerface` | LAN discovery (default yes) |
 | `RNODE_FRAMING` | `--no-rnode-framing` | the one-byte RNode header (default yes; needed to talk to RNodes) |

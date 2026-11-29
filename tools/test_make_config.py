@@ -406,3 +406,11 @@ def test_wireguard_config_is_read_from_a_file_and_stored_as_base64(tmp_path):
     assert "WIREGUARD_CONFIG_B64=" in text and "WIREGUARD_INTERFACE=office" in text and "PrivateKey" not in text
     assert base64.b64decode(re.search(r"WIREGUARD_CONFIG_B64=(\S+)", text).group(1)).decode().startswith("[Interface]")
     assert installer_view(out, "OPT_WG_IFACE") == ["office"]
+
+
+def test_a_node_without_a_radio_can_be_set_from_the_command_line(tmp_path):
+    out = tmp_path / "r.conf"
+    r = run("--set", "RADIO=no", "-o", str(out), cwd=tmp_path)
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert "RADIO=no" in out.read_text()
+    assert installer_view(out, "OPT_RADIO") == ["no"]

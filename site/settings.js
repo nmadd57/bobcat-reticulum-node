@@ -17,7 +17,7 @@
 
   function values() {
     const v = { wifi: $("wifi").checked, wifiHidden: $("wifiHidden").checked, wifiOpen: $("wifiOpen").checked,
-      ethMode: $("ethMode").value, skipWizard: $("skipWizard").checked, transportOff: $("transportOff").checked,
+      ethMode: $("ethMode").value, skipWizard: $("skipWizard").checked, transportOff: $("transportOff").checked, noRadio: $("noRadio").checked,
       recovery: $("recovery").checked, userSudo: $("userSudo").checked, webui: $("webuiOn").checked };
     FIELDS.forEach((k) => { v[k] = $(k).value; });
     const mhz = $("frequencyMhz").value.trim();

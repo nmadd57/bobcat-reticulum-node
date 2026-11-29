@@ -355,6 +355,35 @@ has   "webui unit: no private devices, namespaces or SUID" "RestrictSUIDSGID=yes
 has   "webui unit: its own Reticulum client config, not rnsd's" "--rns-config /var/lib/rnsd-webui/reticulum" "$out"
 hasnt "webui unit: cannot write rnsd's configuration" "ReadWritePaths=$T/rns" "$out"
 
+# no radio fitted
+plan --no-radio
+has   "no radio: stated in the plan" "radio:         no (none fitted" "$OUT"
+plan
+has   "radio: auto by default" "radio:         auto" "$OUT"
+printf 'RADIO=no\n' > "$T/noradio.conf"; plan --config "$T/noradio.conf"
+has   "no radio: the settings file key works" "radio:         no" "$OUT"
+plan_fail "reject: a nonsense RADIO value" "RADIO must be yes, no or auto" --config <(printf 'RADIO=maybe\n')
+out="$(call 'render_reticulum_config')"
+has   "radio: the generated config has the SX1302 interface by default" "[[SX1302 LoRa]]" "$out"
+out="$(call 'render_reticulum_config' --no-radio)"
+hasnt "no radio: the generated config has no SX1302 interface" "SX1302 LoRa]]" "$out"
+has   "no radio: it says why and how to add one later" "No LoRa radio is fitted" "$out"
+has   "no radio: the network interfaces stay" "AutoInterface" "$out"
+out="$(call 'RADIO_ABSENT=1; render_reticulum_config')"
+hasnt "radio absent (found out at install time): no SX1302 interface either" "SX1302 LoRa]]" "$out"
+mkdir -p "$T/bin4" "$T/rns3"
+printf '#!/bin/sh\nexit 0\n' > "$T/bin4/systemctl"
+printf '#!/bin/sh\necho "[Notice] Started rnsd version 1.6.1"\n' > "$T/bin4/journalctl"; chmod +x "$T/bin4/systemctl" "$T/bin4/journalctl"
+body='CONFIGDIR='"$T/rns3"'; render_reticulum_config > $CONFIGDIR/config; sha256sum $CONFIGDIR/config | cut -d" " -f1 > $CONFIGDIR/.bobcat-config.sha256; radio_absent_fallback; echo rc=$?'
+out="$(PATH="$T/bin4:$PATH" call "$body")"
+has   "radio absent (auto): rewrites our own config without the radio and succeeds" "rc=0" "$out"
+check "radio absent (auto): the interface is gone from the config" "$(grep -c '^  \[\[SX1302 LoRa' "$T/rns3/config")" 0
+has   "radio absent (auto): warns that nothing answered" "no radio answered" "$out"
+body='CONFIGDIR='"$T/rns3"'; RADIO_ABSENT=0; render_reticulum_config > $CONFIGDIR/config; sha256sum $CONFIGDIR/config | cut -d" " -f1 > $CONFIGDIR/.bobcat-config.sha256; echo "# my edit" >> $CONFIGDIR/config; radio_absent_fallback && echo rc=0 || echo rc=$?'
+out="$(PATH="$T/bin4:$PATH" call "$body")"
+has   "radio absent: a hand-edited config is left alone and reported" "rc=1" "$out"
+check "radio absent: the hand edit and the interface are still there" "$(grep -c '^  \[\[SX1302 LoRa\|my edit' "$T/rns3/config")" 2
+
 # web interface: rpc key, client config, pinned install
 mkdir -p "$T/rns2"; printf '[reticulum]\n  enable_transport = yes\n  share_instance = yes\n\n[interfaces]\n' > "$T/rns2/config"
 out="$(call 'CONFIGDIR='"$T/rns2"'; RNSD_NEEDS_RESTART=0; webui_rpc_key > '"$T/key1"'; echo restart=$RNSD_NEEDS_RESTART' --webui --webui-password-hash "$WH")"

@@ -48,6 +48,7 @@ PROFILE="$PREFIX/bobcat-g295/bobcat-g295-us915.conf"
 OPT_FREQ="" OPT_BW="" OPT_SF="" OPT_CR="" OPT_TXP="" OPT_PREAMBLE=""
 # Reticulum
 OPT_TRANSPORT=1 OPT_AUTOIF=1 OPT_RNODE_FRAMING=1 OPT_IFMODE=""
+OPT_RADIO=auto RADIO_ABSENT=0      # auto: use the radio if one answers; no: none fitted, skip it; yes: insist on it
 OPT_IFAC_NET="" OPT_IFAC_PASS="" OPT_IFAC_PASS_FILE=""
 OPT_RESILIENCE=1 OPT_NW_TARGET="" OPT_NW_REBOOT=20 OPT_LOG_DAYS=14 OPT_LOG_MB=100
 OPT_TCP_PORT="" OPT_TCP_CLIENTS=() OPT_RNS_CONFIG=""
@@ -108,6 +109,8 @@ the other nodes on your network):
   --preamble N          preamble symbols, 6-1000 (profile default 18, RNode's minimum)
 
 Reticulum:
+  --no-radio            no LoRa radio is fitted: skip the HAL build and the radio interface (Reticulum still runs)
+  --radio               insist on the radio (the default, auto, notices a missing one and carries on without it)
   --no-transport        do not forward/repeat other nodes' traffic
   --no-autointerface    do not enable the LAN AutoInterface
   --no-rnode-framing    send raw frames (only for talking to another raw node)
@@ -245,6 +248,16 @@ wg_problems() {
     return "$bad"
 }
 
+# yes | no | auto for the RADIO setting.
+to_radio() {
+    case "${1,,}" in
+        yes|true|1|on)  echo yes ;;
+        no|false|0|off) echo no ;;
+        auto)           echo auto ;;
+        *) fail "${CURRENT_CONFIG:+$CURRENT_CONFIG: }RADIO must be yes, no or auto (got '$1')" ;;
+    esac
+}
+
 to_bool() {
     case "${1,,}" in
         1|yes|true|on)  echo 1 ;;
@@ -291,6 +304,7 @@ apply_config_key() {
         PREAMBLE)             OPT_PREAMBLE="$val" ;;
         RNODE_FRAMING)        OPT_RNODE_FRAMING="$(to_bool "$val")" ;;
         TRANSPORT)            OPT_TRANSPORT="$(to_bool "$val")" ;;
+        RADIO)                OPT_RADIO="$(to_radio "$val")" ;;
         AUTOINTERFACE)        OPT_AUTOIF="$(to_bool "$val")" ;;
         INTERFACE_MODE)       OPT_IFMODE="${val,,}" ;;
         IFAC_NETNAME)         OPT_IFAC_NET="$val" ;;
@@ -362,6 +376,8 @@ while [[ $# -gt 0 ]]; do
         --txpower)         need "$@"; OPT_TXP="$2"; shift 2 ;;
         --preamble)        need "$@"; OPT_PREAMBLE="$2"; shift 2 ;;
         --no-transport)    OPT_TRANSPORT=0; shift ;;
+        --no-radio)        OPT_RADIO=no; shift ;;
+        --radio)           OPT_RADIO=yes; shift ;;
         --no-autointerface) OPT_AUTOIF=0; shift ;;
         --no-rnode-framing) OPT_RNODE_FRAMING=0; shift ;;
         --interface-mode)  need "$@"; OPT_IFMODE="${2,,}"; shift 2 ;;
@@ -647,13 +663,15 @@ preflight() {
         [[ "$compat" == *"bobcat,29x"* ]] ||
             fail "this is not a Bobcat 29x (G290/G295). Use --force-board to override at your own risk"
     fi
-    [[ -e /dev/spidev5.0 ]] ||
-        fail "/dev/spidev5.0 is missing: this is not the community Bobcat-Armbian image (the radio's SPI bus is exposed by its device tree)"
+    if [[ "$OPT_RADIO" != no ]]; then
+        [[ -e /dev/spidev5.0 ]] ||
+            fail "/dev/spidev5.0 is missing: this is not the community Bobcat-Armbian image (the radio's SPI bus is exposed by its device tree)"
+    fi
 
     if pgrep -f '[b]in/rnsd' >/dev/null 2>&1 && ! systemctl is-active --quiet "$SERVICE"; then
         fail "an rnsd is already running outside the $SERVICE service; stop it first (it would hold the radio)"
     fi
-    note "ok: Bobcat 29x with /dev/spidev5.0"
+    if [[ "$OPT_RADIO" == no ]]; then note "ok: Bobcat 29x (no radio fitted: the radio interface is skipped)"; else note "ok: Bobcat 29x with /dev/spidev5.0"; fi
 }
 
 # ---------------------------------------------------------------------------
@@ -1185,6 +1203,10 @@ install_code() {
     fi
     "$PREFIX/venv/bin/python" -c 'import RNS, sx1302_reticulum; print("    RNS", RNS.__version__)'
 
+    if [[ "$OPT_RADIO" == no ]]; then
+        log "No radio fitted: not building the SX1302 HAL"
+        return 0
+    fi
     log "Building the SX1302 HAL (about a minute)"
     (cd "$PREFIX/sx1302_rns" && ./scripts/build_hal.sh >/tmp/bobcat-hal-build.log 2>&1) ||
         { tail -20 /tmp/bobcat-hal-build.log >&2; fail "HAL build failed (full log: /tmp/bobcat-hal-build.log)"; }
@@ -1194,6 +1216,9 @@ install_code() {
 # ---------------------------------------------------------------------------
 # Reticulum config, interface shim, service
 # ---------------------------------------------------------------------------
+
+# Does the generated config carry the LoRa radio interface?
+radio_in_config() { [[ "$OPT_RADIO" != no && "$RADIO_ABSENT" -ne 1 ]]; }
 
 # Print the generated Reticulum config. Values that may hold spaces or '#' are
 # double-quoted, which Reticulum's config parser understands.
@@ -1224,6 +1249,9 @@ EOF
     enabled = yes
 EOF
     fi
+    if ! radio_in_config; then
+        printf '\n  # No LoRa radio is fitted, so there is no SX1302 interface. To add one later: set RADIO=yes and re-run the installer.\n'
+    else
     cat <<EOF
 
   [[SX1302 LoRa]]
@@ -1247,6 +1275,7 @@ EOF
     [[ -z "$OPT_IFMODE"   ]] || echo "    mode = $OPT_IFMODE"
     [[ -z "$OPT_IFAC_NET" ]] || echo "    network_name = \"$OPT_IFAC_NET\""
     [[ -z "$OPT_IFAC_PASS" ]] || echo "    passphrase = \"$OPT_IFAC_PASS\""
+    fi
 
     if [[ -n "$OPT_TCP_PORT" ]]; then
         cat <<EOF
@@ -1447,8 +1476,43 @@ EOF
     fi
 }
 
+# Nothing answered on the radio's SPI bus (the HAL reads a chip version of 0xFF: the bus floats high) and the setting is
+# "auto": carry on without a radio. Rewrites the config without the radio interface when it is still the one this
+# installer wrote, restarts rnsd and waits for it. Returns 1 when the config was edited by hand (it is left alone).
+radio_absent_fallback() {
+    local cfg="$CONFIGDIR/config" stamp="$CONFIGDIR/.bobcat-config.sha256" i
+    if [[ ! -r "$stamp" || "$(sha256sum "$cfg" | cut -d' ' -f1)" != "$(cat "$stamp")" ]]; then
+        warn "no radio answered, but $cfg was edited by hand, so it is left as it is"
+        return 1
+    fi
+    warn "no radio answered (the SPI bus reads all ones): running Reticulum without the radio interface"
+    note "fitted one later? set RADIO=yes and re-run; or RADIO=no to stop looking for it"
+    RADIO_ABSENT=1
+    cp -a "$cfg" "$cfg.bak.$(date +%Y%m%d%H%M%S)"
+    render_reticulum_config > "$cfg"; chmod 600 "$cfg"
+    sha256sum "$cfg" | cut -d' ' -f1 > "$stamp"
+    SERVICE_STARTED_AT="$(date '+%Y-%m-%d %H:%M:%S')"
+    systemctl restart "$SERVICE"
+    for i in $(seq 1 15); do
+        journalctl -u "$SERVICE" --since "$SERVICE_STARTED_AT" --no-pager -o cat 2>/dev/null | grep -q 'Started rnsd version' && return 0
+        sleep 2
+    done
+    return 1
+}
+
 verify() {
     [[ "$OPT_START" -eq 1 ]] || return 0
+    if ! radio_in_config; then
+        log "Checking Reticulum came up (no radio)"
+        local j
+        for j in $(seq 1 15); do
+            if journalctl -u "$SERVICE" --since "$SERVICE_STARTED_AT" --no-pager -o cat 2>/dev/null | grep -q 'Started rnsd version'; then
+                note "rnsd is running without a radio"; return 0
+            fi
+            sleep 2
+        done
+        warn "rnsd did not report that it started"; note "look at: journalctl -u $SERVICE -n 50 --no-pager"; return 1
+    fi
     log "Checking the radio came up"
 
     # Do NOT call rnstatus until the service itself reports the interface is
@@ -1462,6 +1526,10 @@ verify() {
             warn "another Reticulum instance already holds the radio/socket"
             note "stop it (systemctl stop $SERVICE; pgrep -af rns) and re-run"
             return 1
+        fi
+        if [[ "$OPT_RADIO" == auto ]] && grep -q 'chip version is 0xFF' <<<"$log"; then
+            radio_absent_fallback
+            return $?
         fi
         if grep -q 'SX1302Interface.*is online' <<<"$log"; then
             out="$("$PREFIX/venv/bin/rnstatus" --config "$CONFIGDIR" 2>/dev/null || true)"
@@ -1791,6 +1859,7 @@ print_plan() {
     echo "preamble:      ${OPT_PREAMBLE:-profile default}"
     echo
     echo "-- reticulum"
+    echo "radio:         $OPT_RADIO$([[ $OPT_RADIO == no ]] && echo ' (none fitted: no HAL, no radio interface)')"
     echo "transport:     $([[ $OPT_TRANSPORT -eq 1 ]] && echo yes || echo no)"
     echo "autointerface: $([[ $OPT_AUTOIF -eq 1 ]] && echo yes || echo no)"
     echo "rnode framing: $([[ $OPT_RNODE_FRAMING -eq 1 ]] && echo yes || echo no)"

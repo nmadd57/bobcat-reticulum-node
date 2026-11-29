@@ -18,6 +18,7 @@ const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9o
 const cases = {
   "wifi + keys + radio": { wifi: true, wifiSsid: "Home Net", wifiPass: "correct horse battery", hostname: "bobcat-01", timezone: "Europe/Berlin",
     sshKeys: KEY + "\n", github: "octocat, nmadd57", skipWizard: true, rootHash: "$6$salt$0123456789abcdefghijklmnopqrstuvwxyz", frequency: "868000000", bandwidth: "250000", sf: "9", cr: "6", txpower: "13" },
+  "no radio fitted": { wifi: false, noRadio: true },
   "static ethernet, no wifi": { wifi: false, ethMode: "static", ethAddress: "192.168.1.50/24", ethGateway: "192.168.1.1", ethDns: "192.168.1.1, 9.9.9.9" },
   "hidden wifi, transport off, ifac, tcp": { wifi: true, wifiSsid: "Hidden", wifiHidden: true, wifiPass: "12345678", transportOff: true,
     ifacName: "mynet", ifacPass: "a shared secret", mode: "gateway", tcpClients: "hub.example.org:4242\n192.168.1.20:4242", tcpPort: "4242" },
