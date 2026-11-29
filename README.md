@@ -27,7 +27,7 @@ to install. It runs in your browser (**Chrome or Edge**); your settings and the 
 computer.
 
 1. Open **[bobcat.build](https://bobcat.build/)** and **choose the system image**: the latest release
-   of this project (the default), a file you already have, or a web address.
+   of this project (the default; it is checked against GitHub's own checksum before it can be flashed), or a file you already have.
 2. **Set up the node** (optional): Wi-Fi (Ethernet DHCP is the default), hostname, SSH keys for root, a root password
    (hashed in your browser), optionally a second user with sudo, the radio settings, and optionally the
    [rnsd web interface](docs/web-interface.md) (a dashboard for the node, with its own password, over HTTPS and optionally with a trusted

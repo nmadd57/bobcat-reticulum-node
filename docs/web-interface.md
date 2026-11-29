@@ -96,8 +96,9 @@ Change the password on the node:
 systemctl restart rnsd-webui
 ```
 
-Its files are in `/var/lib/rnsd-webui`: the password hash (`auth.json`, readable only by root), its own Reticulum identity, and the
-certificate in `tls/`.
+Its files are in `/var/lib/rnsd-webui`: the password hash (`auth.json`), its own Reticulum identity and client config (`reticulum/`), and the
+certificate in `tls/` (for a trusted certificate, a copy that is refreshed on every renewal). All of it belongs to the `rnsd-webui` user
+and nobody else can read it.
 
 ## Security notes
 
@@ -105,6 +106,11 @@ certificate in `tls/`.
 - Sessions are random tokens in an `HttpOnly`, `SameSite=Strict`, `Secure` cookie; every change also needs a per-session token.
 - It listens on all addresses of the node, over HTTPS (plus a plain HTTP redirect on port 80). Anyone who can reach the port can try
   to sign in, so use a long password and do not forward the port to the internet.
-- The service runs as root (Reticulum's shared-instance key is only readable by root) with systemd hardening: a read-only
-  system, no access to home directories, and write access only to `/etc/reticulum` and its own data directory.
+- The service runs as its own unprivileged user, `rnsd-webui`, not as root. It keeps only the right to listen on ports 443 and 80, can
+  write nowhere except its own data directory, cannot read `/etc/reticulum` (the Wi-Fi, WireGuard and Cloudflare secrets are elsewhere
+  again, and also root only), and runs under systemd hardening: a read-only system, no home directories, no devices, no new privileges.
+  It reaches `rnsd` through Reticulum's shared instance, using a random `rpc_key` the installer adds to the `[reticulum]` section of
+  `/etc/reticulum/config` (and to the web interface's own client config). If you replace that config by hand, keep the `rpc_key` line.
+- What gets installed is pinned: the web interface is the release wheel whose SHA-256 is recorded in the installer, and its dependencies
+  come from hashed lock files (`sx1302_rns/requirements/`), so a changed or substituted package is refused instead of installed.
 - The interface can announce and request paths on the network the node is part of, and that is all it can do to it.

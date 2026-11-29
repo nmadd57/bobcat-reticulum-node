@@ -13,3 +13,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "deps"
+  # The hashed lock files the installer installs from; Dependabot rewrites versions and hashes together.
+  - package-ecosystem: pip
+    directory: /sx1302_rns/requirements
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"

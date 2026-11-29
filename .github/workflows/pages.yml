@@ -42,7 +42,7 @@ jobs:
         run: node test/test-sha512crypt.js
       - name: Test the USB flasher modules
         run: |
-          for t in pure protocol fat e2e; do node test/test-flash-$t.mjs; done
+          for t in pure protocol fat e2e verify; do node test/test-flash-$t.mjs; done
           node test/test-maskrom.mjs
           node test/test-webuihash.js
       - name: Render the documentation as pages under /docs/
@@ -63,7 +63,9 @@ jobs:
           mkdir -p site/flash/image
           if gh release download "$tag" --pattern 'bobcat-g295-emmc.img.xz' --dir site/flash/image; then
             size=$(stat -c %s site/flash/image/bobcat-g295-emmc.img.xz)
-            printf '{"tag":"%s","name":"bobcat-g295-emmc.img.xz","size":%s}\n' "$tag" "$size" > site/flash/image/info.json
+            sha=$(sha256sum site/flash/image/bobcat-g295-emmc.img.xz | cut -d' ' -f1)
+            # The page checks the download against GitHub's own record of the release asset; this copy is only a second opinion
+            printf '{"tag":"%s","name":"bobcat-g295-emmc.img.xz","size":%s,"sha256":"%s"}\n' "$tag" "$size" "$sha" > site/flash/image/info.json
             ls -l site/flash/image
           else
             echo "release $tag has no eMMC image; skipping"; rm -rf site/flash/image

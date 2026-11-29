@@ -75,7 +75,7 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);color:v
 """
 
 
-def page(title, body, rel_root, source=None):
+def page(title, body, rel_root, source=None, css_href="style.css"):
     """Wrap rendered HTML in the shared page. `rel_root` leads back to the flasher's root ('../' for /docs/x.html)."""
     edit = f' <a href="{REPO}/blob/main/docs/{source}">Edit this page on GitHub</a>.' if source else ""
     return f"""<!doctype html>
@@ -83,8 +83,10 @@ def page(title, body, rel_root, source=None):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>{html.escape(title)} · Bobcat 300 Reticulum Flasher</title>
-<style>{CSS}</style>
+<link rel="stylesheet" href="{css_href}">
 </head>
 <body>
 <div class="wrap">
@@ -147,6 +149,7 @@ def main():
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    (out / "style.css").write_text(CSS, encoding="utf-8")
 
     sources = sorted(p for p in DOCS.glob("*.md"))
     known = {p.stem for p in sources}

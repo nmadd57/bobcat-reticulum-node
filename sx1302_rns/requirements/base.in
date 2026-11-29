@@ -1,0 +1,6 @@
+# Reticulum and the build tool the installer needs for the interface package. Everything the installer installs from PyPI
+# comes from the hashed lock files next to this one (base.txt, webui.txt): pip refuses anything whose hash differs.
+# Update: tools/lock-requirements.sh (Dependabot proposes bumps to the .txt files directly).
+rns>=1.5.7,<2
+setuptools>=70
+wheel

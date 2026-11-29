@@ -51,11 +51,16 @@ jobs:
       - name: USB flasher modules (sparse, GPT, FAT, rockusb, fastboot, end to end)
         run: |
           sudo apt-get install -y --no-install-recommends dosfstools mtools
-          for t in pure protocol fat e2e; do node test/test-flash-$t.mjs; done
+          for t in pure protocol fat e2e verify; do node test/test-flash-$t.mjs; done
           node test/test-maskrom.mjs
           node test/test-webuihash.js
       - name: In-browser password hashing against openssl
         run: node test/test-sha512crypt.js
+      - name: The real page in Chromium (CSP, image verification, cookie warning)
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m pytest -q test/browser
       - name: Installer settings tests (dry run, config parsing, saved settings)
         run: installer/test-installer.sh
       - name: First-boot script tests

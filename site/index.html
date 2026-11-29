@@ -3,81 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Bobcat 300 Reticulum Flasher</title>
 <meta name="description" content="Flash a Bobcat Miner 300 (G290/G295) with a Reticulum LoRa node from your browser, over USB, with your settings in place.">
-<style>
-:root{color-scheme:light dark;--bg:#fbfaf8;--fg:#1d1b1a;--mut:#6b6560;--line:#ddd7d0;--card:#fff;--red:#c8001e;--redfg:#fff;--bad:#b00020;--ok:#1b6e3a;--code:#f3efea;--r:10px}
-@media (prefers-color-scheme:dark){:root{--bg:#161413;--fg:#efe9e3;--mut:#a39b93;--line:#3a3532;--card:#1e1b1a;--red:#ff4a5f;--redfg:#1a0508;--bad:#ff8a9a;--ok:#7bd89a;--code:#12100f}}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-.wrap{max-width:760px;margin:0 auto;padding:20px 16px 56px}
-header{display:flex;gap:16px;align-items:center;margin-bottom:12px}
-header img{width:88px;height:auto;flex:none}
-h1{margin:0;font-size:1.45rem;line-height:1.2}
-h1 small{display:block;color:var(--red);font-size:.95rem;font-weight:600;margin-top:4px}
-.lead{color:var(--mut);margin:0 0 16px}
-a{color:var(--red)}
-code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.88em}
-
-/* one column of numbered steps */
-.step{border:1px solid var(--line);background:var(--card);border-radius:var(--r);padding:16px;margin:0 0 14px}
-.step.off{opacity:.5;pointer-events:none}
-.step>h2{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:1.08rem;line-height:1.25}
-.step>h2 .n{flex:none;display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.7em;border-radius:50%;background:var(--red);color:var(--redfg);font-size:.9rem;font-weight:700}
-.step p{margin:0 0 10px}
-.note{border-left:4px solid var(--red);padding:8px 12px;background:var(--card);border-radius:0 8px 8px 0;margin:0 0 14px;font-size:.92rem}
-label.small-file{display:inline-flex;align-items:center;min-height:44px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;margin:0}
-input#wgFile{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
-.hint{color:var(--mut);font-size:.84rem;margin:4px 0 0}
-.status{font-size:.9rem;margin:6px 0;color:var(--mut)}.status.bad{color:var(--bad)}.status.ok{color:var(--ok)}
-ol.steps{padding-left:1.3em;margin:0 0 12px}ol.steps li{margin:6px 0}
-
-/* form controls: 16px so phones do not zoom in, comfortable touch targets */
-label{display:block;font-weight:600;font-size:.92rem;margin-bottom:4px}
-input[type=text],input[type=password],input[type=number],select,textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px}
-input[type=file]{width:100%;font:inherit}
-textarea{min-height:84px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
-input:focus,select:focus,textarea:focus,summary:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
-input.invalid,textarea.invalid,select.invalid{border-color:var(--bad)}
-.row{margin:0 0 14px}
-.err{color:var(--bad);font-size:.84rem;margin:4px 0 0}
-.check{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px}
-.check input{flex:none;width:20px;height:20px;margin:2px 0 0}
-.check label,.check span{margin:0;font-weight:500}
-.sub{margin:0 0 12px 4px;padding-left:12px;border-left:3px solid var(--line)}
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-@media (max-width:560px){.cols{grid-template-columns:1fr}}
-
-/* settings groups */
-.group{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;background:var(--bg)}
-.group>summary{cursor:pointer;font-weight:700;padding:12px 14px;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:44px}
-.group>summary::-webkit-details-marker{display:none}
-.group>summary::after{content:"+";flex:none;color:var(--mut);font-weight:400;font-size:1.3rem;line-height:1}
-.group[open]>summary::after{content:"\2212"}
-.group>summary small{color:var(--mut);font-weight:400;font-size:.82rem}
-.group>.body{padding:4px 14px 6px;border-top:1px solid var(--line)}
-.group>.body>:first-child{margin-top:12px}
-
-/* buttons */
-button{font:inherit;font-weight:600;padding:10px 16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
-button.primary{background:var(--red);color:var(--redfg);border-color:var(--red)}
-button:disabled{opacity:.45;cursor:not-allowed}
-.btns{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-@media (max-width:560px){.btns button{flex:1 1 100%}}
-[hidden]{display:none!important}
-progress{display:block;width:100%;height:14px;accent-color:var(--red);margin:8px 0}
-
-/* code and log blocks wrap instead of scrolling sideways */
-pre{margin:8px 0 0;padding:12px;background:var(--code);border:1px solid var(--line);border-radius:8px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-pre.log{max-height:16rem;overflow:auto}
-details.more{margin:12px 0 0}
-details.more>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;list-style:none}
-details.more>summary::-webkit-details-marker{display:none}
-details.more>summary::before{content:"\25B8";color:var(--mut);transition:transform .15s}
-details.more[open]>summary::before{transform:rotate(90deg)}
-footer{margin-top:28px;color:var(--mut);font-size:.85rem}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
@@ -94,15 +24,19 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
   <h2><span class="n">1</span>Choose the system image</h2>
   <div class="check"><input type="radio" name="src" id="srcRepo" value="repo" checked><label for="srcRepo">The latest release of this project <span class="status" id="repoInfo"></span></label></div>
   <div class="check"><input type="radio" name="src" id="srcFile" value="file"><label for="srcFile">A file I have (<code>.img.xz</code> or <code>.img</code>)</label></div>
-  <div class="check"><input type="radio" name="src" id="srcUrl" value="url"><label for="srcUrl">A web address</label></div>
-  <div id="fileBox" hidden><input type="file" id="file" accept=".xz,.img"></div>
-  <div id="urlBox" hidden><input type="text" id="url" placeholder="https://example.org/bobcat-g295-emmc.img.xz" spellcheck="false" autocapitalize="none"><p class="hint">The server must allow cross-origin requests (CORS), or the browser refuses to read it. GitHub release links do not. The image is read in your browser; nothing is uploaded.</p></div>
+  <div id="repoBox">
+    <div class="btns"><button id="prepareImage" type="button" class="primary" disabled>Download and verify</button></div>
+    <p class="hint">The image is downloaded here and its SHA-256 is compared with the one GitHub records for that release file, which does not depend on this site. Only a verified image can be flashed.</p>
+  </div>
+  <div id="fileBox" hidden><input type="file" id="file" accept=".xz,.img"><p class="hint">The file is read in your browser and never uploaded. If it is one of the project's release images it is recognised by its checksum; anything else is your own image, so only flash one you trust.</p></div>
+  <progress id="p0" max="1" value="0" hidden></progress>
   <div class="status" id="fileStatus"></div>
+  <div class="status mono" id="imageHash"></div>
 </section>
 
 <!-- 2 -->
 <section class="step" id="s2">
-  <h2><span class="n">2</span>Set up the node <span class="status" style="font-weight:400;margin:0">(optional)</span></h2>
+  <h2><span class="n">2</span>Set up the node <span class="status plain">(optional)</span></h2>
   <p>Everything here is optional. With nothing set, the unit installs with defaults over a network cable. Every setting is described in the <a href="docs/config-reference.html">settings reference</a>.</p>
   <div id="status" class="status"></div>
 
@@ -116,7 +50,7 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
     <div class="check"><input type="checkbox" id="wifiHidden"><label for="wifiHidden">Hidden network (name not broadcast)</label></div>
     <div class="check"><input type="checkbox" id="wifiOpen"><label for="wifiOpen">Open network, no password</label></div>
     <div class="row" id="passRow"><label for="wifiPass">Wi-Fi passphrase</label><input type="password" id="wifiPass" autocomplete="new-password"><div class="err" data-for="wifiPass"></div>
-      <div class="check" style="margin:8px 0 0"><input type="checkbox" id="showPass"><label for="showPass">Show passphrase</label></div></div>
+      <div class="check gap8"><input type="checkbox" id="showPass"><label for="showPass">Show passphrase</label></div></div>
   </div>
   <div class="row"><label for="ethMode">Ethernet (netplan)</label>
     <select id="ethMode"><option value="dhcp" selected>DHCP (default)</option><option value="keep">Leave as is</option><option value="static">Static address</option></select></div>
@@ -138,7 +72,7 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
   <div class="row"><label for="github">GitHub usernames allowed to log in as root</label><input type="text" id="github" placeholder="your-github-name, a-friend" autocapitalize="none"><div class="err" data-for="github"></div><div class="status" id="ghStatus"></div>
     <p class="hint">The node fetches the keys those accounts publish (<code>github.com/NAME.keys</code>) once, while installing.</p></div>
   <div class="row"><label for="rootPlain">Root password</label><input type="password" id="rootPlain" autocomplete="new-password" spellcheck="false">
-    <div class="check" style="margin:8px 0 0"><input type="checkbox" id="showRoot"><label for="showRoot">Show password</label></div>
+    <div class="check gap8"><input type="checkbox" id="showRoot"><label for="showRoot">Show password</label></div>
     <p class="hint">Hashed here in your browser (SHA-512 crypt); only the hash is used, never the password. Without it the image default (<code>1234</code>) stays, so prefer SSH keys.</p></div>
   <div class="row"><label for="rootHash">Root password hash</label><input type="text" id="rootHash" placeholder="$6$salt$hash" spellcheck="false" autocapitalize="none"><div class="err" data-for="rootHash"></div>
     <p class="hint">Filled in from the password above. You can also paste a hash you made yourself (<code>mkpasswd -m sha-512</code> or <code>openssl passwd -6</code>).</p></div>
@@ -146,7 +80,7 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
   <div id="userBox" class="sub" hidden>
     <div class="row"><label for="userName">User name</label><input type="text" id="userName" placeholder="username" spellcheck="false" autocapitalize="none" autocorrect="off"><div class="err" data-for="userName"></div></div>
     <div class="row"><label for="userPlain">Password</label><input type="password" id="userPlain" autocomplete="new-password" spellcheck="false">
-      <div class="check" style="margin:8px 0 0"><input type="checkbox" id="showUser"><label for="showUser">Show password</label></div>
+      <div class="check gap8"><input type="checkbox" id="showUser"><label for="showUser">Show password</label></div>
       <p class="hint">Hashed here in your browser, like the root password.</p></div>
     <div class="row"><label for="userHash">Password hash</label><input type="text" id="userHash" placeholder="$6$salt$hash" spellcheck="false" autocapitalize="none"><div class="err" data-for="userHash"></div></div>
     <div class="row"><label for="userKeys">SSH public keys for this user (optional, one per line)</label><textarea id="userKeys" placeholder="ssh-ed25519 AAAA… you@laptop" spellcheck="false"></textarea><div class="err" data-for="userKeys"></div></div>
@@ -175,14 +109,14 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
     <div class="row"><label for="ifacName">IFAC network name</label><input type="text" id="ifacName" autocapitalize="none"><div class="err" data-for="ifacName"></div></div>
     <div class="row"><label for="ifacPass">IFAC passphrase</label><input type="password" id="ifacPass" autocomplete="new-password"><div class="err" data-for="ifacPass"></div></div>
   </div>
-  <p class="hint" style="margin:-6px 0 14px">Optional. Only nodes with the same name and passphrase will talk to this one.</p>
+  <p class="hint tight">Optional. Only nodes with the same name and passphrase will talk to this one.</p>
   <div class="row"><label for="mode">Interface mode</label><select id="mode"><option>full</option><option>gateway</option><option>access_point</option><option>roaming</option><option>boundary</option><option>pointtopoint</option></select></div>
   <div class="row"><label for="tcpClients">Connect to Reticulum TCP hubs (host:port, one per line)</label><textarea id="tcpClients" placeholder="hub.example.org:4242" spellcheck="false"></textarea><div class="err" data-for="tcpClients"></div></div>
   <div class="row"><label for="tcpPort">Accept TCP connections on port</label><input type="text" id="tcpPort" inputmode="numeric" placeholder="none"><div class="err" data-for="tcpPort"></div><p class="hint">Opens that port on the node.</p></div>
 </div></details>
 
 <details class="group"><summary>VPN <small>WireGuard, optional</small></summary><div class="body">
-  <p class="hint" style="margin-top:0">Paste a WireGuard config (the <code>wg-quick</code> format, the file you get from your VPN) and the node connects to it every time it boots. Everything here is optional.</p>
+  <p class="hint mt0">Paste a WireGuard config (the <code>wg-quick</code> format, the file you get from your VPN) and the node connects to it every time it boots. Everything here is optional.</p>
   <div class="row"><label for="wgConfig">WireGuard config</label>
     <textarea id="wgConfig" rows="9" placeholder="[Interface]&#10;PrivateKey = ...&#10;Address = 10.8.0.2/24&#10;&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = vpn.example.com:51820&#10;AllowedIPs = 10.8.0.0/24&#10;PersistentKeepalive = 25" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off"></textarea>
     <div class="err" data-for="wgConfig"></div>
@@ -193,21 +127,21 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
 
 <details class="group"><summary>Web interface <small>optional, for rnsd</small></summary><div class="body">
   <div class="check"><input type="checkbox" id="webuiOn"><label for="webuiOn">Install the rnsd web interface on the node</label></div>
-  <p class="hint" style="margin-top:-4px">See the node's interfaces and traffic, its paths, and announces as they arrive, from a browser on your network. It is served over HTTPS with a certificate the node makes itself, so your browser warns once. More in the <a href="docs/web-interface.html">documentation</a>.</p>
+  <p class="hint pull4">See the node's interfaces and traffic, its paths, and announces as they arrive, from a browser on your network. It is served over HTTPS with a certificate the node makes itself, so your browser warns once. More in the <a href="docs/web-interface.html">documentation</a>.</p>
   <div id="webuiBox" class="sub" hidden>
     <div class="row"><label for="webuiPlain">Web interface password</label><input type="password" id="webuiPlain" autocomplete="new-password" spellcheck="false">
-      <div class="check" style="margin:8px 0 0"><input type="checkbox" id="showWebui"><label for="showWebui">Show password</label></div>
+      <div class="check gap8"><input type="checkbox" id="showWebui"><label for="showWebui">Show password</label></div>
       <div class="err" data-for="webuiHash"></div>
       <p class="hint">Hashed here in your browser; only the hash goes into the settings, never the password.</p></div>
     <input type="hidden" id="webuiHash">
     <div class="row"><label for="webuiPort">Port</label><input type="text" id="webuiPort" inputmode="numeric" placeholder="443"><div class="err" data-for="webuiPort"></div>
       <p class="hint">The standard HTTPS port, 443; plain <code>http://</code> on port 80 is sent on to HTTPS. Reach it at <code id="webuiUrl">https://&lt;hostname&gt;/</code> once the node is up.</p></div>
     <details class="more"><summary>A trusted certificate (no browser warning)</summary>
-      <p class="hint" style="margin-top:8px">With a domain name and a Cloudflare API token the node gets a real Let's Encrypt certificate, validated through DNS, so nothing has to be reachable from the internet, and renews it by itself. Without these it makes its own certificate and your browser warns once. By setting a domain you accept <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">Let's Encrypt's terms</a>.</p>
+      <p class="hint mt8">With a domain name and a Cloudflare API token the node gets a real Let's Encrypt certificate, validated through DNS, so nothing has to be reachable from the internet, and renews it by itself. Without these it makes its own certificate and your browser warns once. By setting a domain you accept <a href="https://letsencrypt.org/repository/" target="_blank" rel="noopener">Let's Encrypt's terms</a>.</p>
       <div class="row"><label for="webuiDomain">Domain name</label><input type="text" id="webuiDomain" placeholder="bobcat.example.com" autocapitalize="none" autocorrect="off" spellcheck="false"><div class="err" data-for="webuiDomain"></div>
         <p class="hint">A name in a zone on your Cloudflare account. Point an <code>A</code> record for it at the node's address on your network (the node tells you its address at the end of the install).</p></div>
       <div class="row"><label for="webuiToken">Cloudflare API token</label><input type="password" id="webuiToken" autocomplete="off" spellcheck="false"><div class="err" data-for="webuiToken"></div>
-        <div class="check" style="margin:8px 0 0"><input type="checkbox" id="showToken"><label for="showToken">Show token</label></div>
+        <div class="check gap8"><input type="checkbox" id="showToken"><label for="showToken">Show token</label></div>
         <p class="hint">Create one in Cloudflare under My Profile, API Tokens, with the permission <strong>Zone, DNS, Edit</strong> for that zone only. It is kept on the node, readable only by root, and blanked on the boot partition after the install.</p></div>
       <div class="row"><label for="webuiEmail">Contact email (optional)</label><input type="text" id="webuiEmail" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="you@example.com"><div class="err" data-for="webuiEmail"></div>
         <p class="hint">Let's Encrypt uses it for expiry notices.</p></div>
@@ -222,14 +156,15 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
 </form>
 
 <details class="more"><summary>Remember these settings in this browser</summary>
-  <p class="hint" style="margin-top:8px">Saved in a cookie for a year. Passwords stay out unless you tick the box.</p>
+  <p class="hint mt8">Saved in a cookie for a year, on this browser only. Secrets are <strong>not</strong> saved unless you tick the box below.</p>
   <div class="btns"><button type="button" id="saveCookie">Save settings</button><button type="button" id="clearCookie">Forget saved settings</button></div>
-  <div class="check"><input type="checkbox" id="cookieSecrets"><label for="cookieSecrets">Include the Wi-Fi and IFAC passwords and the root password hash</label></div>
+  <div class="check"><input type="checkbox" id="cookieSecrets"><label for="cookieSecrets">Also save my secrets: the Wi-Fi and IFAC passwords, the password hashes, the Cloudflare token and the WireGuard config</label></div>
+  <div class="note warn" id="cookieWarn" hidden><strong>Think before you tick this.</strong> A secret saved in the browser can be read by anyone who can use this browser profile, by browser extensions, and by any script that runs on this site, and a cookie is sent to this site's server (through Cloudflare) with every request. Only do it on a computer that is yours alone, and press <em>Forget saved settings</em> when you are done.</div>
   <div class="status" id="cookieStatus"></div>
 </details>
 
 <details class="more"><summary>Save these settings as a file instead</summary>
-  <p class="hint" style="margin-top:8px">For writing an SD card by hand, or to keep. The file contains secrets if you set a passphrase; it stays on your computer. The preview hides passphrases; the downloaded and copied file has them.</p>
+  <p class="hint mt8">For writing an SD card by hand, or to keep. The file contains secrets if you set a passphrase; it stays on your computer. The preview hides passphrases; the downloaded and copied file has them.</p>
   <pre id="out" aria-label="Generated bobcat-install.conf"></pre>
   <div class="btns"><button type="button" id="dl">Download bobcat-install.conf</button><button type="button" id="copy">Copy</button></div>
   <p class="hint">SD card route: write <code>bobcat-g295-flasher.img.xz</code> from the <a href="https://github.com/nmadd57/bobcat-reticulum-node/releases">releases</a> to a card, copy this file onto the card's <strong>BOBCFG</strong> drive keeping the exact name, boot the Bobcat from the card, and when the LEDs flash quickly power off, remove the card and power on again.</p>
@@ -247,7 +182,7 @@ footer{margin-top:28px;color:var(--mut);font-size:.85rem}
   <p><a href="docs/recovery-mode.html#putting-a-bobcat-300-into-recovery-mode">Photos, button positions and troubleshooting</a></p>
   <p class="hint">A unit that still has the factory firmware shows up without a name (Maskrom). That is fine: the page sends it a loader first. A unit that has run this system before shows as "USB download gadget".</p>
   <details class="more"><summary>Browser and driver requirements</summary>
-    <p class="hint" style="margin-top:8px">More in <a href="docs/recovery-mode.html#how-to-tell-it-worked">how to tell it worked</a>.</p>
+    <p class="hint mt8">More in <a href="docs/recovery-mode.html#how-to-tell-it-worked">how to tell it worked</a>.</p>
     <ul>
       <li><strong>Chrome, Edge or another Chromium browser</strong> (WebUSB). Firefox and Safari do not support it.</li>
       <li><strong>Linux:</strong> the browser needs permission to open the device, for example with a udev rule in <code>/etc/udev/rules.d/99-bobcat.rules</code>:
@@ -262,7 +197,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="4d00", MODE="0666"</
 <!-- 4 -->
 <section class="step off" id="s3">
   <h2><span class="n">4</span>Connect and prepare the board</h2>
-  <p class="hint" style="margin-top:-4px">Available once an image is chosen in step 1.</p>
+  <p class="hint pull4">Available once an image is chosen in step 1.</p>
   <div class="check"><input type="checkbox" id="confirm"><label for="confirm">I understand this erases the board's internal storage.</label></div>
   <div class="btns"><button id="connectRock" class="primary" type="button" disabled>Connect</button><button id="writeBoot" type="button" disabled>Prepare the board and restart it</button></div>
   <progress id="p1" max="1" value="0" hidden></progress><div class="status" id="s3status"></div>
@@ -271,7 +206,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="4d00", MODE="0666"</
 <!-- 5 -->
 <section class="step" id="s4">
   <h2><span class="n">5</span>Flash</h2>
-  <p class="hint" style="margin-top:-4px">The board restarts into fastboot (<code>18d1:4d00</code>). Press Connect and choose it. A board that is already in fastboot can be connected here directly. The flash takes a few minutes; keep the cable in and this tab open. <a href="docs/usb-flashing.html">How the flashing works</a>.</p>
+  <p class="hint pull4">The board restarts into fastboot (<code>18d1:4d00</code>). Press Connect and choose it. A board that is already in fastboot can be connected here directly. The flash takes a few minutes; keep the cable in and this tab open. <a href="docs/usb-flashing.html">How the flashing works</a>.</p>
   <div class="btns"><button id="connectFb" class="primary" type="button">Connect</button><button id="flash" type="button" disabled>Flash</button></div>
   <div class="status" id="phase"></div><progress id="p2" max="1" value="0" hidden></progress><div class="status" id="s4status"></div>
 </section>
@@ -286,307 +221,8 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", ATTR{idProduct}=="4d00", MODE="0666"</
 <script src="config.js"></script>
 <script src="sha512crypt.js"></script>
 <script src="webuihash.js"></script>
-<script>
-(function () {
-  "use strict";
-  const $ = (id) => document.getElementById(id);
-  const form = $("f");
-  const FIELDS = ["wifiSsid", "wifiPass", "ethAddress", "ethGateway", "ethDns", "hostname", "timezone", "sshKeys", "github", "rootHash", "userName", "userHash", "userKeys", "userGithub", "webuiHash", "webuiPort", "webuiDomain", "webuiToken", "webuiEmail", "wgConfig", "wgIface",
-    "bandwidth", "sf", "cr", "txpower", "ifacName", "ifacPass", "mode", "tcpClients", "tcpPort", "reboot"];
-
-  // option lists
-  for (let n = 7; n <= 12; n++) $("sf").add(new Option("SF" + n, n, false, n === 8));
-  for (let n = 12; n <= 16; n++) $("txpower").add(new Option(n + " dBm", n, false, n === 14));
-  try {
-    const zones = (Intl.supportedValuesOf && Intl.supportedValuesOf("timeZone")) || [];
-    zones.forEach((z) => $("tzs").appendChild(Object.assign(document.createElement("option"), { value: z })));
-    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (mine && !$("timezone").value) $("timezone").placeholder = mine;
-  } catch (e) { /* the field still accepts typing */ }
-
-  function values() {
-    const v = { wifi: $("wifi").checked, wifiHidden: $("wifiHidden").checked, wifiOpen: $("wifiOpen").checked,
-      ethMode: $("ethMode").value, skipWizard: $("skipWizard").checked, transportOff: $("transportOff").checked,
-      recovery: $("recovery").checked, userSudo: $("userSudo").checked, webui: $("webuiOn").checked };
-    FIELDS.forEach((k) => { v[k] = $(k).value; });
-    const mhz = $("frequencyMhz").value.trim();
-    v.frequency = /^\d+(\.\d+)?$/.test(mhz) ? String(Math.round(parseFloat(mhz) * 1e6)) : "x" + mhz;
-    return v;
-  }
-
-  let last = { text: "", errors: [], empty: true };
-  function update() {
-    $("wifiBox").hidden = !$("wifi").checked;
-    $("userBox").hidden = !$("userOn").checked;
-    $("webuiBox").hidden = !$("webuiOn").checked;
-    { const wp = $("webuiPort").value.trim(), dom = $("webuiDomain").value.trim().toLowerCase(), port = /^\d{1,5}$/.test(wp) ? wp : "443"; $("webuiUrl").textContent = "https://" + (dom || "<hostname>") + (port === "443" ? "" : ":" + port) + "/"; }
-    $("passRow").hidden = $("wifiOpen").checked;
-    $("ethBox").hidden = $("ethMode").value !== "static";
-    $("rebootBox").hidden = !$("recovery").checked;
-    const vals = values(); if (!$("userOn").checked) { vals.userName = ""; vals.userHash = ""; vals.userKeys = ""; vals.userGithub = ""; vals.userSudo = false; }
-    if (!$("webuiOn").checked) { vals.webui = false; vals.webuiHash = ""; vals.webuiPort = ""; vals.webuiDomain = ""; vals.webuiToken = ""; vals.webuiEmail = ""; }
-    last = BobcatConfig.build(vals);
-    document.querySelectorAll(".err").forEach((e) => { e.textContent = ""; });
-    document.querySelectorAll(".invalid").forEach((e) => e.classList.remove("invalid"));
-    last.errors.forEach(({ field, message }) => {
-      const el = document.querySelector('.err[data-for="' + field + '"]');
-      if (el && !el.textContent) el.textContent = message;
-      const input = $(field === "frequency" ? "frequencyMhz" : field);
-      if (input) input.classList.add("invalid");
-    });
-    // The preview hides secrets (it may be on screen or in a screenshot); Download, Copy and the flasher use the real text.
-    $("out").textContent = last.text.replace(/^(\s*(?:WIFI_PASS|IFAC_PASSPHRASE|CLOUDFLARE_API_TOKEN|WIREGUARD_CONFIG_B64)\s*=).+$/gm, "$1********");
-    const s = $("status");
-    const blocked = last.errors.length > 0 || last.empty;
-    s.className = "status " + (last.errors.length ? "bad" : last.empty ? "" : "ok");
-    s.textContent = last.errors.length ? last.errors.length + " thing(s) to fix before you can download"
-      : last.empty ? "Nothing set yet. The install still works with defaults and a network cable." : "Settings look valid.";
-    $("dl").disabled = blocked; $("copy").disabled = blocked;
-  }
-  form.addEventListener("input", update);
-  form.addEventListener("change", update);
-  form.addEventListener("submit", (e) => e.preventDefault());
-  $("showPass").addEventListener("change", () => { $("wifiPass").type = $("showPass").checked ? "text" : "password"; });
-
-  $("showRoot").addEventListener("change", () => { $("rootPlain").type = $("showRoot").checked ? "text" : "password"; });
-  $("rootPlain").addEventListener("input", () => {
-    const pw = $("rootPlain").value;
-    $("rootHash").value = pw ? Sha512Crypt.make(pw) : "";
-    update();
-  });
-
-  let webuiToken = 0, webuiTimer;
-  $("showWebui").addEventListener("change", () => { $("webuiPlain").type = $("showWebui").checked ? "text" : "password"; });
-  $("webuiPlain").addEventListener("input", () => {
-    const mine = ++webuiToken, pw = $("webuiPlain").value;
-    $("webuiHash").value = ""; update();
-    clearTimeout(webuiTimer);
-    if (!pw) return;
-    webuiTimer = setTimeout(async () => {
-      try { const h = await WebuiHash.make(pw); if (mine === webuiToken) { $("webuiHash").value = h; update(); } }
-      catch (e) { if (mine === webuiToken) { document.querySelector('.err[data-for="webuiHash"]').textContent = "this browser cannot hash passwords here (it needs https)"; } }
-    }, 250);
-  });
-  $("showToken").addEventListener("change", () => { $("webuiToken").type = $("showToken").checked ? "text" : "password"; });
-  $("wgFile").addEventListener("change", async () => {
-    const f = $("wgFile").files[0]; if (!f) return;
-    if (f.size > 16384) { $("wgConfig").value = ""; document.querySelector('.err[data-for="wgConfig"]').textContent = "that file is too big for a WireGuard config"; return; }
-    $("wgConfig").value = await f.text(); update();
-  });
-  $("showUser").addEventListener("change", () => { $("userPlain").type = $("showUser").checked ? "text" : "password"; });
-  $("userPlain").addEventListener("input", () => { const pw = $("userPlain").value; $("userHash").value = pw ? Sha512Crypt.make(pw) : ""; update(); });
-
-  // Best effort: ask GitHub's API (which allows browser requests) whether the users exist and have keys.
-  let ghTimer;
-  $("github").addEventListener("input", () => {
-    clearTimeout(ghTimer);
-    const names = $("github").value.split(",").map((x) => x.trim()).filter(Boolean);
-    const st = $("ghStatus"); st.className = "status"; st.textContent = "";
-    if (!names.length || BobcatConfig.checks.github($("github").value)) return;
-    ghTimer = setTimeout(async () => {
-      const parts = [];
-      let bad = false;
-      for (const u of names) {
-        try {
-          const r = await fetch("https://api.github.com/users/" + encodeURIComponent(u) + "/keys");
-          if (r.status === 404) { parts.push(u + ": no such user"); bad = true; }
-          else if (!r.ok) { parts.push(u + ": could not check"); }
-          else { const k = await r.json(); if (!k.length) { parts.push(u + ": has no SSH keys"); bad = true; } else parts.push(u + ": " + k.length + " key(s)"); }
-        } catch (e) { parts.push(u + ": could not check (offline?)"); }
-      }
-      st.className = "status " + (bad ? "bad" : "ok"); st.textContent = parts.join(" · ");
-    }, 600);
-  });
-
-  $("dl").addEventListener("click", () => {
-    if (last.errors.length || last.empty) return;
-    const blob = new Blob([last.text], { type: "text/plain;charset=utf-8" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "bobcat-install.conf" });
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  });
-  $("copy").addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(last.text); $("copy").textContent = "Copied"; }
-    catch (e) { $("copy").textContent = "Select the text and copy it"; }
-    setTimeout(() => { $("copy").textContent = "Copy"; }, 1800);
-  });
-
-  // Remember the form in a cookie (this browser only). Passwords stay out unless asked for.
-  const COOKIE = "bobcat_settings", SECRET_IDS = ["wifiPass", "ifacPass", "rootHash", "userHash", "webuiHash", "webuiToken", "wgConfig"], NEVER_IDS = ["rootPlain", "userPlain", "webuiPlain"];   // the plaintext root password is never stored; its hash is enough
-  const cookieGet = () => { const m = document.cookie.split("; ").find((c) => c.startsWith(COOKIE + "=")); try { return m ? JSON.parse(decodeURIComponent(m.slice(COOKIE.length + 1))) : null; } catch (e) { return null; } };
-  function cookieStatus(text, cls) { const e = $("cookieStatus"); e.textContent = text; e.className = "status " + (cls || ""); }
-  $("saveCookie").addEventListener("click", () => {
-    const withSecrets = $("cookieSecrets").checked, data = { secrets: withSecrets, v: {} };
-    form.querySelectorAll("input[id], select[id], textarea[id]").forEach((el) => {
-      if (["file", "button", "submit"].includes(el.type) || el.id === "showPass" || el.id === "showRoot" || el.id === "showUser" || el.id === "showWebui" || el.id === "showToken") return;
-      if (NEVER_IDS.includes(el.id) || (SECRET_IDS.includes(el.id) && !withSecrets)) return;
-      data.v[el.id] = el.type === "checkbox" ? el.checked : el.value;
-    });
-    const text = encodeURIComponent(JSON.stringify(data));
-    if (text.length > 3800) { cookieStatus("Too big for a cookie (about 4 KB). Remove some SSH keys, or download the file instead.", "bad"); return; }
-    document.cookie = COOKIE + "=" + text + "; max-age=31536000; path=/; SameSite=Strict" + (location.protocol === "https:" ? "; Secure" : "");
-    cookieStatus(cookieGet() ? "Saved for a year in this browser" + (withSecrets ? ", with passwords." : ". Passwords are not included.") : "The browser refused to store the cookie.", cookieGet() ? "ok" : "bad");
-  });
-  $("clearCookie").addEventListener("click", () => {
-    document.cookie = COOKIE + "=; max-age=0; path=/; SameSite=Strict"; cookieStatus("Saved settings removed.", "ok");
-  });
-  (function restore() {
-    const data = cookieGet(); if (!data || !data.v) return;
-    for (const [id, val] of Object.entries(data.v)) {
-      const el = document.getElementById(id); if (!el || !form.contains(el) || NEVER_IDS.includes(id)) continue;
-      if (el.type === "checkbox") el.checked = !!val; else el.value = val;
-    }
-    $("cookieSecrets").checked = !!data.secrets;
-    form.dispatchEvent(new Event("change"));
-    cookieStatus("Settings restored from this browser's cookie.", "ok");
-  })();
-  window.bobcatSettings = () => ({ text: last.errors.length ? "" : last.text, errors: last.errors.length });
-  update();
-})();
-</script>
+<script src="settings.js"></script>
 <script src="flash/vendor/xz-decompress.min.js"></script>
-<script type="module">
-import { RockUsb, ROCKUSB_FILTER } from "./flash/rockusb.mjs";
-import { Fastboot, FASTBOOT_FILTER } from "./flash/fastboot.mjs";
-import { phaseDownloadMode, phaseFastboot, readLayout } from "./flash/flasher.mjs";
-import { isMaskrom, bootRom, fetchLoader } from "./flash/maskrom.mjs";
-
-const $ = (id) => document.getElementById(id);
-let rock = null, fb = null, flashFat = null;
-
-const logEl = $("log"); let logStarted = false;
-function log(m) { if (!logStarted) { logEl.textContent = ""; logStarted = true; } logEl.textContent += `${new Date().toLocaleTimeString()}  ${m}\n`; logEl.scrollTop = logEl.scrollHeight; }
-const status = (id, text, cls = "") => { const e = $(id); e.textContent = text; e.className = "status " + cls; };
-const enable = (id, on) => $(id).classList.toggle("off", !on);
-const fmt = (n) => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(2) + " GiB" : (n / 2 ** 20).toFixed(0) + " MiB";
-
-if (!("usb" in navigator)) { const u = $("unsupported"); u.hidden = false; u.textContent = "This browser has no WebUSB, so the page cannot talk to the board. Use Chrome, Edge or another Chromium browser."; }
-else if (!window.isSecureContext) { const u = $("unsupported"); u.hidden = false; u.textContent = "WebUSB needs a secure (https) page. Open this page over https."; }
-
-// The chosen image as a fresh async iterable of bytes each time it is opened (read once for the layout, then for the data).
-let src = null;   // { name, size, open: () => Promise<ReadableStream of the stored bytes> }
-function openStream() {
-  const cur = src;
-  return { async *[Symbol.asyncIterator]() {
-    const raw = await cur.open();
-    const rs = /\.xz$/i.test(cur.name) ? new window["xz-decompress"].XzReadableStream(raw) : raw;
-    const r = rs.getReader();
-    try { for (;;) { const { done, value } = await r.read(); if (done) return; yield value; } }
-    finally { try { await r.cancel(); } catch {} }
-  } };
-}
-const fetchSource = (url, name) => ({ name, size: 0, open: async () => { const r = await fetch(url); if (!r.ok) throw new Error(`could not download the image (${r.status})`); return r.body; } });
-
-async function accept(s, label) {
-  src = s; enable("s3", false); status("fileStatus", "Reading the partition table...");
-  try {
-    const l = await readLayout(openStream);
-    status("fileStatus", `${label}: bootfs ${fmt((l.boot.last - l.boot.first + 1) * 512)}, rootfs ${fmt((l.root.last - l.root.first + 1) * 512)}. Looks right.`, "ok");
-    enable("s3", true); log("image accepted: " + label); refreshFlash();
-  } catch (err) {
-    src = null;
-    const hint = s.remote ? " (if this is a network error, the server probably does not allow cross-origin reads)" : "";
-    status("fileStatus", "That does not look like the Bobcat OS image: " + err.message + hint, "bad");
-  }
-}
-let repoInfo = null;
-async function useRepo() {
-  status("fileStatus", "Looking up the latest release...");
-  try {   // never from the browser's cache: Pages lets browsers keep files for 10 minutes
-    const r = await fetch("flash/image/info.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) throw new Error(r.status); repoInfo = await r.json();
-  } catch { repoInfo = null; status("fileStatus", "This site has no release image published yet. Choose a file or a URL instead.", "bad"); $("repoInfo").textContent = ""; return; }
-  let newer = "";
-  try {   // GitHub already knows the newest tag; the site publishes its image a few minutes after the build finishes
-    const g = await fetch("https://api.github.com/repos/nmadd57/bobcat-reticulum-node/releases/latest", { cache: "no-store" });
-    if (g.ok) { const j = await g.json(); if (j.tag_name && j.tag_name !== repoInfo.tag) newer = j.tag_name; }
-  } catch { /* offline or rate limited: the site's own copy is still fine */ }
-  $("repoInfo").textContent = `(${repoInfo.tag}, ${fmt(repoInfo.size)} download${newer ? `; ${newer} is newer and still being published here` : ""})`;
-  const s = fetchSource("flash/image/" + repoInfo.name + "?v=" + encodeURIComponent(repoInfo.tag), repoInfo.name); s.remote = true; s.size = repoInfo.size;
-  await accept(s, `${repoInfo.name} from release ${repoInfo.tag}`);
-}
-function pickSource() {
-  const v = document.querySelector('input[name="src"]:checked').value;
-  $("fileBox").hidden = v !== "file"; $("urlBox").hidden = v !== "url";
-  src = null; enable("s3", false); status("fileStatus", "");
-  if (v === "repo") useRepo();
-  else if (v === "file" && $("file").files[0]) fileChosen();
-  else if (v === "url" && $("url").value.trim()) urlChosen();
-}
-async function fileChosen() { const f = $("file").files[0]; if (f) await accept({ name: f.name, size: f.size, open: async () => f.stream() }, `${f.name} (${fmt(f.size)})`); }
-async function urlChosen() {
-  const u = $("url").value.trim(); let name;
-  try { const p = new URL(u); if (p.protocol !== "https:" && p.protocol !== "http:") throw 0; name = decodeURIComponent(p.pathname.split("/").pop()) || "image"; }
-  catch { status("fileStatus", "That is not a web address.", "bad"); return; }
-  const s = fetchSource(u, name); s.remote = true; await accept(s, name);
-}
-document.querySelectorAll('input[name="src"]').forEach((r) => r.addEventListener("change", pickSource));
-$("file").addEventListener("change", fileChosen);
-let urlTimer; $("url").addEventListener("input", () => { clearTimeout(urlTimer); urlTimer = setTimeout(urlChosen, 600); });
-useRepo();
-
-$("confirm").addEventListener("change", () => { $("connectRock").disabled = !$("confirm").checked; });
-
-function refreshFlash() { $("flash").disabled = !(fb && src); }
-async function pick(filters) { return navigator.usb.requestDevice({ filters }); }
-
-// After the boot ROM stage the board re-enumerates; find it again without asking when the browser remembers it.
-async function findLoaderDevice(ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) {
-    const list = (await navigator.usb.getDevices()).filter((d) => d.vendorId === 0x2207 && d.productId === 0x350a && !isMaskrom(d));
-    if (list.length) return list[0];
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  return null;
-}
-$("connectRock").addEventListener("click", async () => {
-  try {
-    let dev = await pick([ROCKUSB_FILTER]);
-    if (isMaskrom(dev)) {   // a unit that has not run U-Boot's download mode: send the loader first
-      status("s3status", "The board is in Maskrom. Downloading the loader from Rockchip's public repository...");
-      log("device is in Maskrom (bcdDevice 0100, no product name): sending the loader");
-      const loader = await fetchLoader(fetch, undefined, log);
-      log("loader files verified (SHA-256)"); await bootRom(dev, loader, { log });
-      status("s3status", "The loader is running. Waiting for the board to come back...");
-      dev = await findLoaderDevice(8000);
-      if (!dev) { status("s3status", "The loader is running. Press Connect again and choose the device (it now has a product name).", "ok"); log("loader sent; waiting for the device to be chosen again"); return; }
-    }
-    rock = new RockUsb(dev); await rock.open();
-    const info = await rock.flashInfo(); log(`connected: ${dev.productName || "download mode"}, ${info.sectors} sectors (${fmt(info.sectors * 512)})`);
-    status("s3status", `Connected. eMMC ${fmt(info.sectors * 512)}.`, "ok"); $("writeBoot").disabled = false;
-  } catch (err) { status("s3status", explain(err), "bad"); log("error: " + err.message); }
-});
-
-$("writeBoot").addEventListener("click", async () => {
-  $("writeBoot").disabled = true; $("connectRock").disabled = true; $("p1").hidden = false;
-  try {
-    if (!flashFat) { log("fetching the temporary boot partition"); const r = await fetch("flash/flashmode/fat.img"); if (!r.ok) throw new Error("could not load flash/flashmode/fat.img (" + r.status + ")"); flashFat = new Uint8Array(await r.arrayBuffer()); }
-    await phaseDownloadMode({ rock, openStream, flashFat, log, progress: (p) => { $("p1").max = p.total; $("p1").value = p.done; } });
-    status("s3status", "Done. The board is restarting into fastboot.", "ok"); enable("s3", false); enable("s4", true); try { $("s4").scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
-  } catch (err) { status("s3status", explain(err), "bad"); log("error: " + err.message); $("writeBoot").disabled = false; $("connectRock").disabled = false; }
-});
-
-$("connectFb").addEventListener("click", async () => {
-  try {
-    const dev = await pick([FASTBOOT_FILTER, { vendorId: 0x18d1, productId: 0x4d00 }]); fb = new Fastboot(dev); fb.log = (t) => log("board: " + t); await fb.open();
-    log("connected: fastboot, " + (await fb.getvar("version-bootloader"))); status("s4status", src ? "Connected. Press Flash." : "Connected. Choose an image in step 1, then press Flash.", "ok"); refreshFlash();
-  } catch (err) { status("s4status", explain(err), "bad"); log("error: " + err.message); }
-});
-
-$("flash").addEventListener("click", async () => {
-  const cur = window.bobcatSettings(); if (cur.errors) { status("s4status", "Fix the settings above first (" + cur.errors + " problem(s)).", "bad"); return; }
-  $("flash").disabled = true; $("connectFb").disabled = true; $("p2").hidden = false;
-  try {
-    await phaseFastboot({ fb, openStream, settingsText: window.bobcatSettings().text, log, progress: (p) => { $("phase").textContent = `Writing ${p.label}: ${fmt(p.done)} of ${fmt(p.total)}`; $("p2").max = p.total; $("p2").value = p.done; } });
-    $("phase").textContent = ""; status("s4status", "Finished. The board is rebooting into the new system. Remove the cable; on first boot the LED blinks blue while it installs and turns green when done.", "ok");
-  } catch (err) { status("s4status", explain(err), "bad"); log("error: " + err.message); $("flash").disabled = false; $("connectFb").disabled = false; }
-});
-
-function explain(err) {
-  const m = String(err && err.message || err);
-  if (/denied|access/i.test(m)) return "The browser cannot open the device. On Linux add the udev rules below; on Windows the device needs the WinUSB driver. (" + m + ")";
-  if (/No device selected|NotFound/i.test(m)) return "No device was chosen. Check the board is in the right mode and try again.";
-  return m;
-}
-</script>
+<script type="module" src="flasher-ui.mjs"></script>
 </body>
 </html>

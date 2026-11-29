@@ -56,10 +56,16 @@ WG_DIR="${BOBCAT_WG_DIR:-/etc/wireguard}"
 OPT_WEBUI=0 OPT_WEBUI_HASH="" OPT_WEBUI_PORT=443 OPT_WEBUI_DOMAIN="" OPT_CF_TOKEN="" OPT_ACME_EMAIL=""
 LE_DIR="${BOBCAT_LE_DIR:-/etc/letsencrypt}"
 ACME_SERVER="${BOBCAT_ACME_SERVER:-}"      # for tests or the Let's Encrypt staging server
-# The web interface comes from this release of github.com/nmadd57/rnsd-webui (override for tests or a mirror).
-WEBUI_REF="v0.1.2"
-WEBUI_SPEC="${BOBCAT_WEBUI_SPEC:-https://github.com/nmadd57/rnsd-webui/archive/refs/tags/$WEBUI_REF.tar.gz}"
+# The web interface is this release of github.com/nmadd57/rnsd-webui, installed as the wheel the release workflow built, and
+# only if its SHA-256 is the one below (pip refuses anything else). Its dependencies come from the hashed lock file.
+# To move to a new release: update the three values below from the release's SHA256SUMS file.
+WEBUI_REF="v0.1.3"
+WEBUI_WHEEL="rnsd_webui-0.1.3-py3-none-any.whl"
+WEBUI_WHEEL_SHA256="e103d697f046e6fdf0fc057af1fa03053f4a24b90eb0f1de0c94d0ceff5bf251"
+WEBUI_WHEEL_URL="https://github.com/nmadd57/rnsd-webui/releases/download/$WEBUI_REF/$WEBUI_WHEEL"
+WEBUI_SPEC="${BOBCAT_WEBUI_SPEC:-}"        # tests or a mirror: install this instead (not hash-checked)
 WEBUI_DIR="${BOBCAT_WEBUI_DIR:-/var/lib/rnsd-webui}"
+WEBUI_USER="${BOBCAT_WEBUI_USER:-rnsd-webui}"
 # Behaviour
 OPT_FORCE_CONFIG=0 OPT_START=1 OPT_HOLD=1 OPT_FORCE_BOARD=0 OPT_EXTRACT_ONLY=""
 OPT_DRY_RUN=0 OPT_CONFIG=""
@@ -1173,8 +1179,9 @@ install_code() {
     if python_ready; then
         note "Reticulum and the interface package are already installed here"
     else
-        "$PREFIX/venv/bin/pip" install --quiet "rns>=1.5.7,<2"
-        "$PREFIX/venv/bin/pip" install --quiet --no-deps -e "$PREFIX/sx1302_rns"
+        # Every package comes from the hashed lock file: pip refuses a file whose SHA-256 is not listed there.
+        "$PREFIX/venv/bin/pip" install --quiet --require-hashes --no-deps -r "$PREFIX/sx1302_rns/requirements/base.txt"
+        "$PREFIX/venv/bin/pip" install --quiet --no-deps --no-build-isolation -e "$PREFIX/sx1302_rns"
     fi
     "$PREFIX/venv/bin/python" -c 'import RNS, sx1302_reticulum; print("    RNS", RNS.__version__)'
 
@@ -1201,7 +1208,8 @@ render_reticulum_config() {
 [reticulum]
   enable_transport = $transport
   share_instance = yes
-  instance_name = default
+  instance_name = default${RPC_KEY:+
+  rpc_key = $RPC_KEY}
 
 [logging]
   loglevel = 4
@@ -1266,12 +1274,24 @@ EOF
     done
 }
 
+# The rpc_key set in a Reticulum config (nothing when there is none).
+config_rpc_key() {
+    [[ -r "$1" ]] || return 0
+    sed -n 's/^[[:space:]]*rpc_key[[:space:]]*=[[:space:]]*\([0-9a-fA-F]\{32,\}\)[[:space:]]*$/\1/p' "$1" | head -n 1
+}
+
 write_config() {
     log "Reticulum configuration"
     mkdir -p "$CONFIGDIR/interfaces"
     ln -sfn "$PREFIX/sx1302_rns/interfaces/SX1302.py" "$CONFIGDIR/interfaces/SX1302.py"
 
     local cfg="$CONFIGDIR/config" stamp="$CONFIGDIR/.bobcat-config.sha256" replace=0
+    # The web interface runs as its own user and talks to rnsd with a shared key (kept when the config is regenerated).
+    RPC_KEY=""
+    if [[ "$OPT_WEBUI" -eq 1 ]]; then
+        RPC_KEY="$(config_rpc_key "$cfg")"
+        [[ -n "$RPC_KEY" ]] || RPC_KEY="$(openssl rand -hex 32)"
+    fi
     if [[ -e "$cfg" ]]; then
         # Safe to regenerate when the file is still exactly what we wrote last
         # time. If someone edited it, keep their changes unless told otherwise.
@@ -1464,13 +1484,22 @@ verify() {
 # Cloudflare DNS token for WEBUI_DOMAIN (certbot, renewed by its own timer), or, without those, one made here for the
 # hostname (self-signed: the browser warns once). The login password comes from the hash in the settings.
 
-# Where the certificate is: the Let's Encrypt one when there is one for the domain, else the self-signed one.
+# The web interface runs as an unprivileged user and cannot read /etc/letsencrypt (root only), so the certificate it serves is
+# always the copy in its own directory: made here (self-signed) or copied from Let's Encrypt (and again on every renewal).
 webui_cert_paths() {
+    WEBUI_CERT="$WEBUI_DIR/tls/cert.pem"; WEBUI_KEY="$WEBUI_DIR/tls/key.pem"
     if [[ -n "$OPT_WEBUI_DOMAIN" && -s "$LE_DIR/live/$OPT_WEBUI_DOMAIN/fullchain.pem" && -s "$LE_DIR/live/$OPT_WEBUI_DOMAIN/privkey.pem" ]]; then
-        WEBUI_CERT="$LE_DIR/live/$OPT_WEBUI_DOMAIN/fullchain.pem"; WEBUI_KEY="$LE_DIR/live/$OPT_WEBUI_DOMAIN/privkey.pem"; WEBUI_TRUSTED=1
+        WEBUI_TRUSTED=1
     else
-        WEBUI_CERT="$WEBUI_DIR/tls/cert.pem"; WEBUI_KEY="$WEBUI_DIR/tls/key.pem"; WEBUI_TRUSTED=0
+        WEBUI_TRUSTED=0
     fi
+}
+
+# Copy the Let's Encrypt certificate for the domain into the web interface's directory, readable by its user only.
+webui_copy_cert() {
+    install -d -m 700 -o "$WEBUI_USER" -g "$WEBUI_USER" "$WEBUI_DIR/tls"
+    install -m 644 -o "$WEBUI_USER" -g "$WEBUI_USER" "$LE_DIR/live/$OPT_WEBUI_DOMAIN/fullchain.pem" "$WEBUI_DIR/tls/cert.pem"
+    install -m 600 -o "$WEBUI_USER" -g "$WEBUI_USER" "$LE_DIR/live/$OPT_WEBUI_DOMAIN/privkey.pem" "$WEBUI_DIR/tls/key.pem"
 }
 
 render_webui_unit() {
@@ -1486,19 +1515,33 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=$PREFIX/venv/bin/rnsd-webui --listen 0.0.0.0:$OPT_WEBUI_PORT --rns-config $CONFIGDIR --data-dir $WEBUI_DIR --tls-cert $WEBUI_CERT --tls-key $WEBUI_KEY$redirect
+User=$WEBUI_USER
+Group=$WEBUI_USER
+ExecStart=$PREFIX/venv/bin/rnsd-webui --listen 0.0.0.0:$OPT_WEBUI_PORT --rns-config $WEBUI_DIR/reticulum --data-dir $WEBUI_DIR --tls-cert $WEBUI_CERT --tls-key $WEBUI_KEY$redirect
 Restart=on-failure
 RestartSec=10
+# Not root: only the right to listen on ports below 1024 (443 and 80) is kept.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=$CONFIGDIR $WEBUI_DIR
+PrivateDevices=yes
+ReadWritePaths=$WEBUI_DIR
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
 LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077
 SyslogIdentifier=rnsd-webui
 
 [Install]
@@ -1524,7 +1567,8 @@ webui_acme() {
     fi
     # certbot renews on its own timer; the web interface only reads the certificate when it starts.
     install -d -m 755 "$LE_DIR/renewal-hooks/deploy"
-    printf '#!/bin/sh\n# Pick up the renewed certificate.\nsystemctl restart rnsd-webui >/dev/null 2>&1 || true\n' > "$LE_DIR/renewal-hooks/deploy/rnsd-webui"
+    printf '#!/bin/sh\n# Copy the renewed certificate to where the web interface (not root) reads it, and restart it.\nL="%s/live/%s"\ninstall -m 644 -o %s -g %s "$L/fullchain.pem" "%s/tls/cert.pem" && install -m 600 -o %s -g %s "$L/privkey.pem" "%s/tls/key.pem" && systemctl restart rnsd-webui >/dev/null 2>&1 || true\n' \
+        "$LE_DIR" "$OPT_WEBUI_DOMAIN" "$WEBUI_USER" "$WEBUI_USER" "$WEBUI_DIR" "$WEBUI_USER" "$WEBUI_USER" "$WEBUI_DIR" > "$LE_DIR/renewal-hooks/deploy/rnsd-webui"
     chmod 755 "$LE_DIR/renewal-hooks/deploy/rnsd-webui"
     systemctl enable --now certbot.timer >/dev/null 2>&1 || true
     return 0
@@ -1540,24 +1584,92 @@ webui_self_signed() {
     note "certificate made for ${OPT_WEBUI_DOMAIN:-$host} (self-signed, valid 10 years)"
 }
 
+# Install rnsd-webui: the pinned wheel (hash-checked) and its dependencies from the hashed lock file.
+webui_pip_install() {
+    local pip="$PREFIX/venv/bin/pip" req
+    if [[ -n "$WEBUI_SPEC" ]]; then
+        warn "installing the web interface from $WEBUI_SPEC (BOBCAT_WEBUI_SPEC): not hash-checked"
+        "$pip" install --quiet "$WEBUI_SPEC" || fail "could not install rnsd-webui from $WEBUI_SPEC"
+        return
+    fi
+    "$pip" install --quiet --require-hashes --no-deps -r "$PREFIX/sx1302_rns/requirements/webui.txt" ||
+        fail "could not install the web interface's dependencies from the hashed lock file"
+    req="$(mktemp)"
+    printf '%s --hash=sha256:%s\n' "$WEBUI_WHEEL_URL" "$WEBUI_WHEEL_SHA256" > "$req"
+    "$pip" install --quiet --require-hashes --no-deps -r "$req" ||
+        { rm -f "$req"; fail "could not install rnsd-webui $WEBUI_REF: the download failed or its SHA-256 is not $WEBUI_WHEEL_SHA256"; }
+    rm -f "$req"
+}
+
+# Make sure rnsd's config carries an rpc_key (a config written by an older installer, or by hand, may not); prints the key.
+# Sets RNSD_NEEDS_RESTART when it had to be added, because rnsd only reads it at start.
+webui_rpc_key() {
+    local cfg="$CONFIGDIR/config" stamp="$CONFIGDIR/.bobcat-config.sha256" key was_ours=0
+    key="$(config_rpc_key "$cfg")"
+    if [[ -z "$key" ]]; then
+        [[ -r "$cfg" ]] && grep -q '^\[reticulum\]' "$cfg" || return 1
+        [[ -r "$stamp" && "$(sha256sum "$cfg" | cut -d' ' -f1)" == "$(cat "$stamp")" ]] && was_ours=1
+        key="$(openssl rand -hex 32)"
+        cp -a "$cfg" "$cfg.bak.$(date +%Y%m%d%H%M%S)"
+        sed -i "0,/^\[reticulum\]/s//[reticulum]\n  rpc_key = $key/" "$cfg" || return 1
+        [[ "$was_ours" -eq 0 ]] || sha256sum "$cfg" | cut -d' ' -f1 > "$stamp"
+        RNSD_NEEDS_RESTART=1
+    fi
+    printf '%s\n' "$key"
+}
+
+# The web interface's own Reticulum client config: it joins rnsd's shared instance (same name, same ports, same rpc_key).
+webui_client_config() {
+    local key="$1" cfg="$CONFIGDIR/config" name port ctl
+    name="$(sed -n 's/^[[:space:]]*instance_name[[:space:]]*=[[:space:]]*\([A-Za-z0-9_.-]\+\)[[:space:]]*$/\1/p' "$cfg" 2>/dev/null | head -n 1)"
+    port="$(sed -n 's/^[[:space:]]*shared_instance_port[[:space:]]*=[[:space:]]*\([0-9]\+\)[[:space:]]*$/\1/p' "$cfg" 2>/dev/null | head -n 1)"
+    ctl="$(sed -n 's/^[[:space:]]*instance_control_port[[:space:]]*=[[:space:]]*\([0-9]\+\)[[:space:]]*$/\1/p' "$cfg" 2>/dev/null | head -n 1)"
+    install -d -m 700 -o "$WEBUI_USER" -g "$WEBUI_USER" "$WEBUI_DIR/reticulum"
+    {
+        echo "# Client config for rnsd-webui: it attaches to rnsd's shared instance and has no interfaces of its own."
+        echo "[reticulum]"
+        echo "  share_instance = yes"
+        [[ -z "$name" ]] || echo "  instance_name = $name"
+        [[ -z "$port" ]] || echo "  shared_instance_port = $port"
+        [[ -z "$ctl"  ]] || echo "  instance_control_port = $ctl"
+        echo "  rpc_key = $key"
+        printf '\n[logging]\n  loglevel = 2\n\n[interfaces]\n'
+    } > "$WEBUI_DIR/reticulum/config"
+    chown "$WEBUI_USER:$WEBUI_USER" "$WEBUI_DIR/reticulum/config"; chmod 600 "$WEBUI_DIR/reticulum/config"
+}
+
 install_webui() {
     [[ "$OPT_WEBUI" -eq 1 ]] || return 0
     log "Web interface"
-    "$PREFIX/venv/bin/pip" install --quiet "$WEBUI_SPEC" || fail "could not install rnsd-webui from $WEBUI_SPEC"
+    webui_pip_install
+    id "$WEBUI_USER" >/dev/null 2>&1 ||
+        useradd --system --user-group --home-dir "$WEBUI_DIR" --no-create-home --shell /usr/sbin/nologin "$WEBUI_USER" ||
+        fail "could not create the $WEBUI_USER user"
     install -d -m 700 "$WEBUI_DIR" "$WEBUI_DIR/tls"
+
+    local key
+    RNSD_NEEDS_RESTART=0
+    key="$(webui_rpc_key)" || fail "could not set up the key the web interface uses to talk to rnsd (is $CONFIGDIR/config a Reticulum config with a [reticulum] section?)"
+    webui_client_config "$key"
 
     if [[ -n "$OPT_WEBUI_DOMAIN" ]]; then
         webui_acme || warn "no certificate from Let's Encrypt (details above); using a self-signed one instead. Check the Cloudflare token and that $OPT_WEBUI_DOMAIN is a name in that account, then re-run the installer"
     fi
     webui_cert_paths
-    [[ "$WEBUI_TRUSTED" -eq 1 ]] || webui_self_signed
+    if [[ "$WEBUI_TRUSTED" -eq 1 ]]; then webui_copy_cert; else webui_self_signed; fi
     webui_cert_paths
 
     printf '%s\n' "$OPT_WEBUI_HASH" | "$PREFIX/venv/bin/rnsd-webui" set-hash --data-dir "$WEBUI_DIR" >/dev/null ||
         fail "could not store the web interface password"
+    chown -R "$WEBUI_USER:$WEBUI_USER" "$WEBUI_DIR"; chmod 700 "$WEBUI_DIR"
     render_webui_unit > /etc/systemd/system/rnsd-webui.service
     systemctl daemon-reload
     if [[ "$OPT_START" -eq 1 ]]; then
+        if [[ "$RNSD_NEEDS_RESTART" -eq 1 ]]; then
+            note "restarting $SERVICE once so it picks up the new rpc_key"
+            SERVICE_STARTED_AT="$(date '+%Y-%m-%d %H:%M:%S')"
+            systemctl restart "$SERVICE"
+        fi
         systemctl enable rnsd-webui >/dev/null 2>&1
         systemctl restart rnsd-webui
         local i up=0
@@ -1578,6 +1690,7 @@ PY
             else
                 note "web interface: https://$where$suffix/ (self-signed certificate: the browser warns once)"
             fi
+            note "it runs as the unprivileged user $WEBUI_USER"
         else
             warn "the web interface did not answer (see: journalctl -u rnsd-webui -n 30)"
         fi

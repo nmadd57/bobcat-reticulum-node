@@ -1,0 +1,3 @@
+# What rnsd-webui needs on top of base.txt (rnsd-webui itself is pinned by wheel hash in the installer).
+-c base.txt
+aiohttp>=3.9,<4

@@ -349,6 +349,50 @@ has   "webui unit: uses the generated certificate" "--tls-cert /var/lib/rnsd-web
 has   "webui unit: starts after the radio service" "rnsd-sx1302.service" "$out"
 has   "webui unit: hardened" "ProtectSystem=strict" "$out"
 hasnt "webui unit: no password or hash in the unit" "pbkdf2" "$out"
+has   "webui unit: not root" "User=rnsd-webui" "$out"
+has   "webui unit: only the right to bind low ports is kept" "CapabilityBoundingSet=CAP_NET_BIND_SERVICE" "$out"
+has   "webui unit: no private devices, namespaces or SUID" "RestrictSUIDSGID=yes" "$out"
+has   "webui unit: its own Reticulum client config, not rnsd's" "--rns-config /var/lib/rnsd-webui/reticulum" "$out"
+hasnt "webui unit: cannot write rnsd's configuration" "ReadWritePaths=$T/rns" "$out"
+
+# web interface: rpc key, client config, pinned install
+mkdir -p "$T/rns2"; printf '[reticulum]\n  enable_transport = yes\n  share_instance = yes\n\n[interfaces]\n' > "$T/rns2/config"
+out="$(call 'CONFIGDIR='"$T/rns2"'; RNSD_NEEDS_RESTART=0; webui_rpc_key > '"$T/key1"'; echo restart=$RNSD_NEEDS_RESTART' --webui --webui-password-hash "$WH")"
+has   "rpc key: added to a config that has none, which means rnsd must restart" "restart=1" "$out"
+KEY1="$(cat "$T/key1")"
+check "rpc key: 64 hex digits" "$(grep -Ec '^[0-9a-f]{64}$' "$T/key1")" 1
+has   "rpc key: written into the [reticulum] section of the config" "rpc_key = $KEY1" "$(sed -n '/^\[reticulum\]/,/^\[interfaces\]/p' "$T/rns2/config")"
+check "rpc key: the old config was backed up" "$(ls "$T"/rns2/config.bak.* 2>/dev/null | wc -l | tr -d ' ')" 1
+out="$(call 'CONFIGDIR='"$T/rns2"'; RNSD_NEEDS_RESTART=0; webui_rpc_key > '"$T/key2"'; echo restart=$RNSD_NEEDS_RESTART' --webui --webui-password-hash "$WH")"
+has   "rpc key: an existing key is reused and no restart is needed" "restart=0" "$out"
+check "rpc key: same key" "$(cat "$T/key2")" "$KEY1"
+out="$(call 'RPC_KEY=abc123; render_reticulum_config' --webui --webui-password-hash "$WH")"
+has   "generated config: carries the rpc key when the web interface is on" "  rpc_key = abc123" "$out"
+out="$(call 'render_reticulum_config')"
+hasnt "generated config: no rpc key without the web interface" "rpc_key" "$out"
+mkdir -p "$T/bin3"; printf '#!/bin/sh\n# test double: ignore ownership options (the web interface user does not exist here)\nargs=""; skip=0\nfor a in "$@"; do if [ $skip = 1 ]; then skip=0; continue; fi; case "$a" in -o|-g) skip=1;; *) set -- "$@" "$a";; esac; shift; done\nexec /usr/bin/install "$@"\n' > "$T/bin3/install"
+printf '#!/bin/sh\nexit 0\n' > "$T/bin3/chown"; chmod +x "$T/bin3/install" "$T/bin3/chown"
+printf '[reticulum]\n  instance_name = lora\n  shared_instance_port = 40001\n  rpc_key = %s\n' "$KEY1" > "$T/rns2/config"
+out="$(PATH="$T/bin3:$PATH" BOBCAT_WEBUI_DIR="$T/wd" call 'CONFIGDIR='"$T/rns2"'; webui_client_config '"$KEY1"'; cat "$WEBUI_DIR/reticulum/config"; stat -c %a "$WEBUI_DIR/reticulum/config"' --webui --webui-password-hash "$WH")"
+has   "client config: shares rnsd's key" "rpc_key = $KEY1" "$out"
+has   "client config: follows a custom instance name" "instance_name = lora" "$out"
+has   "client config: follows a custom shared-instance port" "shared_instance_port = 40001" "$out"
+has   "client config: has no interfaces of its own" "[interfaces]" "$out"
+has   "client config: private to its user" "600" "$out"
+mkdir -p "$T/prefix/venv/bin"; printf '#!/bin/sh\n{ echo "ARGS: $*"; while [ $# -gt 0 ]; do [ "$1" = -r ] && { shift; echo "REQ: $(cat "$1")"; }; shift; done; } >> "%s/pip.log"\n' "$T" > "$T/prefix/venv/bin/pip"; chmod +x "$T/prefix/venv/bin/pip"
+: > "$T/pip.log"; call 'webui_pip_install' --webui --webui-password-hash "$WH" >/dev/null
+log="$(cat "$T/pip.log")"
+has   "webui install: refuses any file whose hash is not listed" "--require-hashes" "$log"
+has   "webui install: dependencies from the hashed lock file" "requirements/webui.txt" "$log"
+has   "webui install: the wheel by URL with its SHA-256" "rnsd_webui-0.1.3-py3-none-any.whl --hash=sha256:e103d697f046e6fdf0fc057af1fa03053f4a24b90eb0f1de0c94d0ceff5bf251" "$log"
+hasnt "webui install: nothing from a floating tag or range" "archive/refs/tags" "$log"
+out="$(: > "$T/pip.log"; BOBCAT_WEBUI_SPEC=/some/local/dir call 'webui_pip_install' --webui --webui-password-hash "$WH")"
+has   "webui install: the test/mirror override says it is not hash-checked" "not hash-checked" "$out"
+for f in base webui; do
+    lock="$HERE/../sx1302_rns/requirements/$f.txt"
+    pk="$(grep -cE '^[A-Za-z0-9_.-]+==' "$lock")"; hs="$(grep -c -- '--hash=sha256:' "$lock")"
+    if [[ "$pk" -ge 5 && "$hs" -ge "$pk" ]]; then ok "lock file $f.txt: $pk packages, every one pinned with hashes"; else bad "lock file $f.txt" "$pk packages, $hs hashes"; fi
+done
 
 # WireGuard install step with stubs: config written root-only, unit enabled, DNS line handled, start and handshake reported
 mkdir -p "$T/wgdir" "$T/bin3"
@@ -423,7 +467,10 @@ has   "certbot: a failure is reported with certbot's own words" "Some challenges
 has   "certbot: and returns failure" "rc=1" "$out"
 mkdir -p "$T/le/live/node.example.com"; echo c > "$T/le/live/node.example.com/fullchain.pem"; echo k > "$T/le/live/node.example.com/privkey.pem"
 out="$(BOBCAT_LE_DIR="$T/le" call 'render_webui_unit' --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token")"
-has   "unit: uses the Let's Encrypt certificate once there is one" "--tls-cert $T/le/live/node.example.com/fullchain.pem --tls-key $T/le/live/node.example.com/privkey.pem" "$out"
+has   "unit: serves the copy of the Let's Encrypt certificate in its own directory (it cannot read /etc/letsencrypt)" "--tls-cert /var/lib/rnsd-webui/tls/cert.pem --tls-key /var/lib/rnsd-webui/tls/key.pem" "$out"
+hasnt "unit: never points at /etc/letsencrypt or the test copy of it" "$T/le/live" "$out"
+check "renewal hook: copies the renewed certificate for the web interface user before restarting" "$(grep -c 'rnsd-webui/tls/cert.pem' "$T/le/renewal-hooks/deploy/rnsd-webui")" 1
+has   "renewal hook: the key copy is private to that user" "install -m 600 -o rnsd-webui -g rnsd-webui" "$(cat "$T/le/renewal-hooks/deploy/rnsd-webui")"
 has   "unit: port 443 also redirects plain http on 80" "--listen 0.0.0.0:443" "$out"
 has   "unit: the redirect flag" "--http-redirect 80" "$out"
 out="$(BOBCAT_LE_DIR="$T/le-none" call 'render_webui_unit' --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token")"
