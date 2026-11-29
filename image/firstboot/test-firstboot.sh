@@ -209,6 +209,12 @@ wait "$FAILPID"; FRC=$?
 check "failure: exit 1 after the wait" "$FRC" 1
 [[ ! -e "$T/state/firstboot.done" ]] && ok "failure: no done marker" || bad "failure: no done marker"
 reset_dirs
+printf 'FREQUENCY=915000000\n' > "$T/boot/bobcat-install.conf"
+run STUB_RC=3
+check "radio missing (installer status 3): treated as finished" "$RC" 0
+[[ -e "$T/state/firstboot.done" ]] && ok "radio missing: done marker written, no endless retry" || bad "radio missing: done marker written"
+has   "radio missing: the log says why" "the radio did not come online" "$(cat "$T/log")"
+reset_dirs
 run BOBCAT_GPIO_DIR="$T/no-such-gpio-dir"
 check "led: a missing GPIO interface does not break the install" "$RC" 0
 

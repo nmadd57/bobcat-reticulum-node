@@ -1885,13 +1885,15 @@ main() {
     setup_resilience
     persist_config
     local ok=0
-    verify || ok=1
+    # Exit status 3 means "everything is installed, but the radio did not come online": a node with its radio removed or
+    # broken is not an install that is worth repeating (first boot treats 3 as finished, anything else non-zero as a retry).
+    verify || ok=3
 
     echo
     if [[ "$ok" -eq 0 ]]; then
         log "Done. This node is a Reticulum LoRa node."
     else
-        log "Installed, but the radio check failed (see above)."
+        log "Installed, but the radio check failed (see above). If the radio is not fitted on purpose, nothing is wrong."
     fi
     cat <<EOF
 

@@ -234,7 +234,13 @@ fi
 echo "clock: $(date -Is) synchronized=$(timedatectl show -p NTPSynchronized --value 2>/dev/null)"
 
 echo "running the installer with $EFFECTIVE"
-if ! "$INSTALLER" --config "$EFFECTIVE"; then
+rc=0
+"$INSTALLER" --config "$EFFECTIVE" || rc=$?
+if [[ "$rc" -eq 3 ]]; then
+    # Installed, only the radio check failed (no radio fitted, or it is faulty). Repeating the whole install every two minutes
+    # cannot fix that and keeps restarting rnsd, so this counts as finished; the log says what to look at.
+    echo "== installed, but the radio did not come online (is it fitted? see: journalctl -u rnsd-sx1302); not retrying"
+elif [[ "$rc" -ne 0 ]]; then
     echo "== installer failed; retrying in about ${RETRY_WAIT}s"
     led retry
     sleep "$RETRY_WAIT"      # keep running so the red blink continues; systemd restarts us right after
