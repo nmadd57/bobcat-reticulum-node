@@ -25,6 +25,7 @@ WEBUI_PASSWORD_HASH=pbkdf2-sha256$200000$<salt hex>$<hash hex>
 WEBUI_PORT=443
 WEBUI_DOMAIN=bobcat.example.com          # optional, for a trusted certificate
 CLOUDFLARE_API_TOKEN=...                  # optional, with the domain
+CLOUDFLARE_ZONE_ID=...                    # optional: the zone's ID, if Cloudflare cannot determine the zone from the name
 ACME_EMAIL=you@example.com                # optional
 ```
 
@@ -55,7 +56,11 @@ What you need:
 3. **An `A` record** for the name pointing at the node's address on your network (a private address such as `192.168.1.50` is fine;
    the installer prints the node's address when it finishes). Give the node a fixed address or a DHCP reservation so the record stays right.
 
-Enter the domain, the token and (optionally) a contact email in the flasher under **Web interface**, **A trusted certificate**.
+If Cloudflare answers **"Unable to determine zone_id"** (certbot's Cloudflare plugin looks the zone up by name, which needs a token with
+Zone, Zone, Read and no other restriction), also give the **zone ID** (the zone's Overview page in Cloudflare, lower right). The node
+then skips the lookup and adds the validation record to exactly that zone, so the token only needs Zone, DNS, Edit on it.
+
+Enter the domain, the token, the zone ID (optional) and (optionally) a contact email in the flasher under **Web interface**, **A trusted certificate**.
 By setting a domain you accept [Let's Encrypt's terms](https://letsencrypt.org/repository/).
 
 What the node does with them:

@@ -486,6 +486,20 @@ has   "certbot: for the domain, non-interactive, terms accepted" "-d node.exampl
 has   "certbot: with the contact address" "--email me@example.com" "$args"
 hasnt "certbot: the token is not on the command line" "abcdefghijklmnop" "$args"
 check "certbot: the token file is root-only" "$(stat -c %a "$T/le/cloudflare-rnsd-webui.ini")" 600
+out="$(PATH="$T/bin2:$PATH" STUB_ARGS="$ARGS_F" STUB_NAME=node.example.com LE_DIR="$T/le" BOBCAT_LE_DIR="$T/le" call "$ACME_BODY" --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token" --acme-email me@example.com --cloudflare-zone-id 0123456789ABCDEF0123456789abcdef)"
+args="$(tr '\n' ' ' < "$ARGS_F")"
+has   "certbot with a zone ID: succeeds" "rc=0" "$out"
+has   "certbot with a zone ID: manual DNS challenge with our hooks" "--manual --preferred-challenges dns" "$args"
+has   "certbot with a zone ID: the auth hook" "cf_acme_hook.py auth $T/le/cloudflare-rnsd-webui.ini" "$args"
+has   "certbot with a zone ID: the cleanup hook" "cf_acme_hook.py cleanup $T/le/cloudflare-rnsd-webui.ini" "$args"
+hasnt "certbot with a zone ID: the plugin that looks the zone up by name is not used" "--dns-cloudflare" "$args"
+has   "certbot with a zone ID: the zone is in the root-only credentials file (lowercased)" "dns_cloudflare_zone_id = 0123456789abcdef0123456789abcdef" "$(cat "$T/le/cloudflare-rnsd-webui.ini")"
+check "certbot with a zone ID: that file is still root-only" "$(stat -c %a "$T/le/cloudflare-rnsd-webui.ini")" 600
+hasnt "certbot with a zone ID: the token is not on the command line" "abcdefghijklmnop" "$args"
+plan_fail "reject: a zone ID that is not 32 hex digits" "CLOUDFLARE_ZONE_ID must be" --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token" --cloudflare-zone-id abc123
+plan_fail "reject: a zone ID without the domain and token" "needs WEBUI_DOMAIN and CLOUDFLARE_API_TOKEN" --webui --webui-password-hash "$WH" --cloudflare-zone-id 0123456789abcdef0123456789abcdef
+plan --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token" --cloudflare-zone-id 0123456789ABCDEF0123456789abcdef
+has   "plan: says a zone ID was given" "zone ID given" "$OUT"
 has   "certbot: the token is in that file" "dns_cloudflare_api_token = $CFT" "$(cat "$T/le/cloudflare-rnsd-webui.ini")"
 [[ -x "$T/le/renewal-hooks/deploy/rnsd-webui" ]] && ok "certbot: a deploy hook restarts the web interface after renewal" || bad "certbot: a deploy hook restarts the web interface after renewal"
 out="$(PATH="$T/bin2:$PATH" STUB_ARGS="$ARGS_F" STUB_NAME=x LE_DIR="$T/le" BOBCAT_LE_DIR="$T/le" call "$ACME_BODY" --webui --webui-password-hash "$WH" --webui-domain node.example.com --cloudflare-token-file "$T/cf.token")"

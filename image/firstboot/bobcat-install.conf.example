@@ -97,6 +97,7 @@
 # A trusted certificate instead of a self-signed one: a domain in your Cloudflare account and a token with Zone, DNS, Edit.
 #WEBUI_DOMAIN=bobcat.example.com
 #CLOUDFLARE_API_TOKEN=...
+#CLOUDFLARE_ZONE_ID=...      # optional: the zone's ID (zone Overview page), if Cloudflare cannot determine the zone from the name
 #ACME_EMAIL=you@example.com
 
 # Optional: connect to a WireGuard VPN at every boot (see docs/wireguard.md). Easiest: put the config on the boot partition

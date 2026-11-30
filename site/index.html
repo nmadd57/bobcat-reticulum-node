@@ -145,6 +145,8 @@
       <div class="row"><label for="webuiToken">Cloudflare API token</label><input type="password" id="webuiToken" autocomplete="off" spellcheck="false"><div class="err" data-for="webuiToken"></div>
         <div class="check gap8"><input type="checkbox" id="showToken"><label for="showToken">Show token</label></div>
         <p class="hint">Create one in Cloudflare under My Profile, API Tokens, with the permission <strong>Zone, DNS, Edit</strong> for that zone only. It is kept on the node, readable only by root, and blanked on the boot partition after the install.</p></div>
+      <div class="row"><label for="webuiZone">Cloudflare zone ID (optional)</label><input type="text" id="webuiZone" placeholder="32 hexadecimal digits" autocapitalize="none" autocorrect="off" spellcheck="false"><div class="err" data-for="webuiZone"></div>
+        <p class="hint">On the zone's Overview page in Cloudflare (lower right). Give it when Cloudflare says the zone cannot be determined, or to use a token without the Zone, Zone, Read permission: the node then adds the validation record to exactly that zone.</p></div>
       <div class="row"><label for="webuiEmail">Contact email (optional)</label><input type="text" id="webuiEmail" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="you@example.com"><div class="err" data-for="webuiEmail"></div>
         <p class="hint">Let's Encrypt uses it for expiry notices.</p></div>
     </details>

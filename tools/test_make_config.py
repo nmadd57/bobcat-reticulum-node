@@ -370,7 +370,7 @@ def test_web_interface_with_a_trusted_certificate(tmp_path):
         "", "n", "",
         "n",                                           # WireGuard
         "y", "web-pass-123", "",                       # web interface: yes, password, default port
-        "y", "Bobcat04.Example.com", token, "me@example.com",   # trusted certificate: yes, domain, token (stdin), email
+        "y", "Bobcat04.Example.com", token, "0123456789ABCDEF0123456789abcdef", "me@example.com",   # trusted certificate: yes, domain, token (stdin), zone ID, email
         "y", "",
     ]) + "\n"
     out = tmp_path / "c.conf"
@@ -378,6 +378,7 @@ def test_web_interface_with_a_trusted_certificate(tmp_path):
     assert r.returncode == 0, r.stderr + r.stdout
     text = out.read_text()
     assert "WEBUI_DOMAIN=bobcat04.example.com" in text and f"CLOUDFLARE_API_TOKEN={token}" in text and "ACME_EMAIL=me@example.com" in text
+    assert "CLOUDFLARE_ZONE_ID=0123456789abcdef0123456789abcdef" in text        # lowercased
     assert "WEBUI_PORT" not in text
     assert installer_view(out, "OPT_WEBUI_DOMAIN") == ["bobcat04.example.com"]
     assert token not in r.stdout                       # the token is never echoed back

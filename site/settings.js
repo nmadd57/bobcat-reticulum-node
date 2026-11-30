@@ -2,7 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const form = $("f");
-  const FIELDS = ["wifiSsid", "wifiPass", "ethAddress", "ethGateway", "ethDns", "hostname", "timezone", "sshKeys", "github", "rootHash", "userName", "userHash", "userKeys", "userGithub", "webuiHash", "webuiPort", "webuiDomain", "webuiToken", "webuiEmail", "wgConfig", "wgIface",
+  const FIELDS = ["wifiSsid", "wifiPass", "ethAddress", "ethGateway", "ethDns", "hostname", "timezone", "sshKeys", "github", "rootHash", "userName", "userHash", "userKeys", "userGithub", "webuiHash", "webuiPort", "webuiDomain", "webuiToken", "webuiZone", "webuiEmail", "wgConfig", "wgIface",
     "bandwidth", "sf", "cr", "txpower", "ifacName", "ifacPass", "mode", "tcpClients", "tcpPort", "reboot"];
 
   // option lists
@@ -35,7 +35,7 @@
     $("ethBox").hidden = $("ethMode").value !== "static";
     $("rebootBox").hidden = !$("recovery").checked;
     const vals = values(); if (!$("userOn").checked) { vals.userName = ""; vals.userHash = ""; vals.userKeys = ""; vals.userGithub = ""; vals.userSudo = false; }
-    if (!$("webuiOn").checked) { vals.webui = false; vals.webuiHash = ""; vals.webuiPort = ""; vals.webuiDomain = ""; vals.webuiToken = ""; vals.webuiEmail = ""; }
+    if (!$("webuiOn").checked) { vals.webui = false; vals.webuiHash = ""; vals.webuiPort = ""; vals.webuiDomain = ""; vals.webuiToken = ""; vals.webuiZone = ""; vals.webuiEmail = ""; }
     last = BobcatConfig.build(vals);
     document.querySelectorAll(".err").forEach((e) => { e.textContent = ""; });
     document.querySelectorAll(".invalid").forEach((e) => e.classList.remove("invalid"));

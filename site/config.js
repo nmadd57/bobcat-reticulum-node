@@ -22,6 +22,7 @@
     userName: (v) => (bad(/^[a-z_][a-z0-9_-]{0,31}$/, v) || v === "root") && "lowercase letters, digits, - and _, starting with a letter or _ (not root)",
     hash: (v) => bad(/^\$(6|5|y)\$[^\s:]+\$[^\s:]+$/, v) && "a crypt hash such as $6$salt$hash",
     domain: (v) => bad(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, v.toLowerCase()) && "a full domain name such as bobcat.example.com",
+    cfZone: (v) => bad(/^[0-9a-fA-F]{32}$/, v) && "the zone ID is 32 hexadecimal digits (on the zone's Overview page in Cloudflare)",
     cfToken: (v) => bad(/^[A-Za-z0-9_-]{20,100}$/, v) && "that does not look like a Cloudflare API token (use one with the Zone / DNS / Edit permission)",
     email: (v) => bad(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, v) && "an email address",
     webuiHash: (v) => bad(/^(pbkdf2-sha256\$[0-9]{1,7}\$[0-9a-f]{2,}\$[0-9a-f]{2,}|scrypt\$[0-9]+\$[0-9]+\$[0-9]+\$[0-9a-f]+\$[0-9a-f]+)$/, v) && "a pbkdf2-sha256$... hash (type a password and the page makes one)",
@@ -83,7 +84,7 @@
     ["Radio (must match the other nodes)", ["FREQUENCY", "BANDWIDTH", "SPREADINGFACTOR", "CODINGRATE", "TXPOWER"]],
     ["Reticulum", ["RADIO", "TRANSPORT", "INTERFACE_MODE", "IFAC_NETNAME", "IFAC_PASSPHRASE", "TCP_SERVER_PORT", "TCP_CLIENT"]],
     ["VPN (WireGuard)", ["WIREGUARD_CONFIG_B64", "WIREGUARD_INTERFACE"]],
-    ["Web interface", ["WEBUI", "WEBUI_PASSWORD_HASH", "WEBUI_PORT", "WEBUI_DOMAIN", "CLOUDFLARE_API_TOKEN", "ACME_EMAIL"]],
+    ["Web interface", ["WEBUI", "WEBUI_PASSWORD_HASH", "WEBUI_PORT", "WEBUI_DOMAIN", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID", "ACME_EMAIL"]],
     ["Self-recovery", ["RESILIENCE", "NETWATCH_REBOOT_MINUTES"]],
   ];
 
@@ -148,7 +149,8 @@
         const te = !t("webuiToken") ? "needed with the domain" : checks.cfToken(t("webuiToken")); need("webuiToken", te, te);
         if (!de) add("WEBUI_DOMAIN", t("webuiDomain").toLowerCase());
         if (!te) add("CLOUDFLARE_API_TOKEN", t("webuiToken"));
-      }
+        if (t("webuiZone")) { const ze = checks.cfZone(t("webuiZone")); need("webuiZone", ze, ze); if (!ze) add("CLOUDFLARE_ZONE_ID", t("webuiZone").toLowerCase()); }
+      } else if (t("webuiZone")) { need("webuiZone", "needs the domain and token above", true); }
       if (t("webuiEmail")) { const ee = checks.email(t("webuiEmail")); need("webuiEmail", ee, ee); if (!ee) add("ACME_EMAIL", t("webuiEmail")); }
     }
     if (t("wgConfig")) {

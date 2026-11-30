@@ -54,7 +54,7 @@ OPT_RESILIENCE=1 OPT_NW_TARGET="" OPT_NW_REBOOT=20 OPT_LOG_DAYS=14 OPT_LOG_MB=10
 OPT_TCP_PORT="" OPT_TCP_CLIENTS=() OPT_RNS_CONFIG=""
 OPT_WG_B64="" OPT_WG_FILE="" OPT_WG_IFACE=wg0 WG_TEXT=""
 WG_DIR="${BOBCAT_WG_DIR:-/etc/wireguard}"
-OPT_WEBUI=0 OPT_WEBUI_HASH="" OPT_WEBUI_PORT=443 OPT_WEBUI_DOMAIN="" OPT_CF_TOKEN="" OPT_ACME_EMAIL=""
+OPT_WEBUI=0 OPT_WEBUI_HASH="" OPT_WEBUI_PORT=443 OPT_WEBUI_DOMAIN="" OPT_CF_TOKEN="" OPT_CF_ZONE="" OPT_ACME_EMAIL=""
 LE_DIR="${BOBCAT_LE_DIR:-/etc/letsencrypt}"
 ACME_SERVER="${BOBCAT_ACME_SERVER:-}"      # for tests or the Let's Encrypt staging server
 # The web interface is this release of github.com/nmadd57/rnsd-webui, installed as the wheel the release workflow built, and
@@ -124,6 +124,8 @@ Reticulum:
   --webui-port N        its HTTPS port (default 443)
   --webui-domain NAME   a trusted certificate for this name from Let's Encrypt, validated through DNS
   --cloudflare-token-file F  the Cloudflare API token (Zone:DNS:Edit) certbot uses for that, first line of F
+  --cloudflare-zone-id ID    the zone's ID (32 hex digits, on the zone's Overview page): the zone is then not looked up by
+                        name, so the token needs no Zone:Zone:Read permission (optional)
   --acme-email ADDR     contact address for Let's Encrypt (optional)
   --wireguard-config F  connect to a WireGuard VPN at boot with this wg-quick config (no PostUp-style hooks)
   --wireguard-interface NAME  its interface name (default wg0)
@@ -315,6 +317,7 @@ apply_config_key() {
         WEBUI_PORT)           OPT_WEBUI_PORT="$val" ;;
         WEBUI_DOMAIN)         OPT_WEBUI_DOMAIN="${val,,}" ;;
         CLOUDFLARE_API_TOKEN) OPT_CF_TOKEN="$val" ;;
+        CLOUDFLARE_ZONE_ID)   OPT_CF_ZONE="${val,,}" ;;
         ACME_EMAIL)           OPT_ACME_EMAIL="$val" ;;
         WIREGUARD_CONFIG_B64) OPT_WG_B64="$val" ;;
         WIREGUARD_CONFIG_FILE) OPT_WG_FILE="$(abs_path "$val" "$base")" ;;
@@ -389,6 +392,7 @@ while [[ $# -gt 0 ]]; do
         --webui-port)      need "$@"; OPT_WEBUI_PORT="$2"; shift 2 ;;
         --webui-domain)    need "$@"; OPT_WEBUI_DOMAIN="${2,,}"; shift 2 ;;
         --cloudflare-token-file) need "$@"; OPT_CF_TOKEN_FILE="$2"; shift 2 ;;
+        --cloudflare-zone-id) need "$@"; OPT_CF_ZONE="${2,,}"; shift 2 ;;
         --acme-email)      need "$@"; OPT_ACME_EMAIL="$2"; shift 2 ;;
         --wireguard-config) need "$@"; OPT_WG_FILE="$2"; shift 2 ;;
         --wireguard-interface) need "$@"; OPT_WG_IFACE="$2"; shift 2 ;;
@@ -487,12 +491,17 @@ validate_options() {
         [[ "$OPT_WEBUI_PORT" =~ ^[0-9]+$ ]] && ((OPT_WEBUI_PORT >= 1 && OPT_WEBUI_PORT <= 65535)) ||
             fail "WEBUI_PORT must be 1-65535"
         [[ "$OPT_WEBUI_PORT" != "$OPT_TCP_PORT" ]] || fail "WEBUI_PORT and TCP_SERVER_PORT must differ"
-    elif [[ -n "$OPT_WEBUI_HASH$OPT_WEBUI_DOMAIN$OPT_CF_TOKEN" ]]; then
-        fail "WEBUI_PASSWORD_HASH, WEBUI_DOMAIN and CLOUDFLARE_API_TOKEN need WEBUI=yes"
+    elif [[ -n "$OPT_WEBUI_HASH$OPT_WEBUI_DOMAIN$OPT_CF_TOKEN$OPT_CF_ZONE" ]]; then
+        fail "WEBUI_PASSWORD_HASH, WEBUI_DOMAIN, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID need WEBUI=yes"
     fi
     if [[ -n "${OPT_CF_TOKEN_FILE:-}" ]]; then
         [[ -r "$OPT_CF_TOKEN_FILE" ]] || fail "cannot read Cloudflare token file $OPT_CF_TOKEN_FILE"
         OPT_CF_TOKEN="$(head -n1 "$OPT_CF_TOKEN_FILE" | tr -d '\r\n')"
+    fi
+    if [[ -n "$OPT_CF_ZONE" ]]; then
+        [[ "$OPT_CF_ZONE" =~ ^[0-9a-f]{32}$ ]] ||
+            fail "CLOUDFLARE_ZONE_ID must be the zone's 32-digit ID (hexadecimal; copy it from the zone's Overview page in Cloudflare)"
+        [[ -n "$OPT_WEBUI_DOMAIN" && -n "$OPT_CF_TOKEN" ]] || fail "CLOUDFLARE_ZONE_ID needs WEBUI_DOMAIN and CLOUDFLARE_API_TOKEN too"
     fi
     if [[ -n "$OPT_WEBUI_DOMAIN$OPT_CF_TOKEN" ]]; then
         [[ -n "$OPT_WEBUI_DOMAIN" && -n "$OPT_CF_TOKEN" ]] || fail "a trusted certificate needs both WEBUI_DOMAIN and CLOUDFLARE_API_TOKEN"
@@ -1188,7 +1197,7 @@ install_code() {
     # restarts it at the end. Stopping it first would take the node down for the
     # whole install, and leave it down if a step in the middle fails.
     extract_payload "$PREFIX"
-    chmod +x "$PREFIX/bobcat-g295/reset_bobcat_g295.sh" \
+    chmod +x "$PREFIX/bobcat-g295/reset_bobcat_g295.sh" "$PREFIX/bobcat-g295/cf_acme_hook.py" \
              "$PREFIX/bobcat-g295/announce_test.py" \
              "$PREFIX"/sx1302_rns/scripts/*.sh
 
@@ -1621,10 +1630,20 @@ EOF
 webui_acme() {
     local cred="$LE_DIR/cloudflare-rnsd-webui.ini" args=()
     install -d -m 755 "$LE_DIR"
-    ( umask 077; printf '# Cloudflare API token for certbot (Zone:DNS:Edit)\ndns_cloudflare_api_token = %s\n' "$OPT_CF_TOKEN" > "$cred" )
+    ( umask 077; printf '# Cloudflare API token for certbot (Zone:DNS:Edit)\ndns_cloudflare_api_token = %s\n' "$OPT_CF_TOKEN" > "$cred"
+      [[ -z "$OPT_CF_ZONE" ]] || printf 'dns_cloudflare_zone_id = %s\n' "$OPT_CF_ZONE" >> "$cred" )
     chmod 600 "$cred"
-    args=(certonly --non-interactive --agree-tos --cert-name "$OPT_WEBUI_DOMAIN" -d "$OPT_WEBUI_DOMAIN"
-          --dns-cloudflare --dns-cloudflare-credentials "$cred" --dns-cloudflare-propagation-seconds 30)
+    args=(certonly --non-interactive --agree-tos --cert-name "$OPT_WEBUI_DOMAIN" -d "$OPT_WEBUI_DOMAIN")
+    if [[ -n "$OPT_CF_ZONE" ]]; then
+        # With a zone ID the zone is not looked up by name (certbot's Cloudflare plugin always does that, which needs a
+        # token with Zone:Zone:Read): a small hook adds and removes the challenge record in that zone directly. The hooks
+        # are stored in the certificate's renewal settings, so renewals use them too.
+        local hook="$PREFIX/bobcat-g295/cf_acme_hook.py"
+        args+=(--manual --preferred-challenges dns --manual-auth-hook "python3 $hook auth $cred"
+               --manual-cleanup-hook "python3 $hook cleanup $cred")
+    else
+        args+=(--dns-cloudflare --dns-cloudflare-credentials "$cred" --dns-cloudflare-propagation-seconds 30)
+    fi
     if [[ -n "$OPT_ACME_EMAIL" ]]; then args+=(--email "$OPT_ACME_EMAIL"); else args+=(--register-unsafely-without-email); fi
     [[ -z "$ACME_SERVER" ]] || args+=(--server "$ACME_SERVER")
     note "asking Let's Encrypt for a certificate for $OPT_WEBUI_DOMAIN (DNS validation through Cloudflare)"
@@ -1872,7 +1891,7 @@ print_plan() {
         echo "vpn:           none"
     fi
     if [[ -n "$OPT_WEBUI_DOMAIN" ]]; then
-        echo "  certificate: Let's Encrypt for $OPT_WEBUI_DOMAIN, DNS validation through Cloudflare (token set${OPT_ACME_EMAIL:+, contact $OPT_ACME_EMAIL})"
+        echo "  certificate: Let's Encrypt for $OPT_WEBUI_DOMAIN, DNS validation through Cloudflare (token set${OPT_CF_ZONE:+, zone ID given}${OPT_ACME_EMAIL:+, contact $OPT_ACME_EMAIL})"
     elif [[ $OPT_WEBUI -eq 1 ]]; then
         echo "  certificate: self-signed, made on the node"
     fi

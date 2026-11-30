@@ -150,7 +150,7 @@ SECTIONS = [
     ("Reticulum", ["RADIO", "TRANSPORT", "AUTOINTERFACE", "RNODE_FRAMING", "INTERFACE_MODE", "IFAC_NETNAME",
                    "IFAC_PASSPHRASE", "TCP_SERVER_PORT", "TCP_CLIENT"]),
     ("VPN (WireGuard)", ["WIREGUARD_CONFIG_B64", "WIREGUARD_INTERFACE"]),
-    ("Web interface", ["WEBUI", "WEBUI_PASSWORD_HASH", "WEBUI_PORT", "WEBUI_DOMAIN", "CLOUDFLARE_API_TOKEN", "ACME_EMAIL"]),
+    ("Web interface", ["WEBUI", "WEBUI_PASSWORD_HASH", "WEBUI_PORT", "WEBUI_DOMAIN", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID", "ACME_EMAIL"]),
     ("Self-recovery", ["RESILIENCE", "NETWATCH_TARGET", "NETWATCH_REBOOT_MINUTES", "LOG_KEEP_DAYS", "LOG_MAX_MB"]),
     ("First boot", ["SCRUB_BOOT_CONF"]),
 ]
@@ -553,6 +553,9 @@ def interview(a, s):
             dom = a.ask("    Domain name, e.g. bobcat.example.com", check=v_domain, allow_empty=False)
             s.set("WEBUI_DOMAIN", dom.lower())
             s.set("CLOUDFLARE_API_TOKEN", a.secret("    Cloudflare API token (not shown)", lambda v: None if re.fullmatch(r"[A-Za-z0-9_-]{20,100}", v) else "that does not look like a Cloudflare API token"))
+            zone = a.ask("    Cloudflare zone ID (optional; 32 hex digits from the zone's Overview page, for tokens without Zone:Read)", check=lambda v: None if not v or re.fullmatch(r"[0-9a-fA-F]{32}", v) else "32 hexadecimal digits")
+            if zone:
+                s.set("CLOUDFLARE_ZONE_ID", zone.lower())
             mail = a.ask("    Contact email for Let's Encrypt (optional)", check=lambda v: None if not v or re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v) else "an email address")
             if mail:
                 s.set("ACME_EMAIL", mail)
